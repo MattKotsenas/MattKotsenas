@@ -47,7 +47,7 @@ public sealed class BootstrapCliTests
         Assert.DoesNotContain("identity", cli.Trace);
     }
 
-    private static IOptions<BootstrapAzureOptions> TargetOptions() => Options.Create(new BootstrapAzureOptions
+    private static IOptions<AzureDeploymentOptions> TargetOptions() => Options.Create(new AzureDeploymentOptions
     {
         SubscriptionId = Subscription,
         Location = "westus3",

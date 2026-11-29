@@ -8,7 +8,7 @@ namespace MattKotsenas.AppHost;
 
 internal static class BootstrapPreflight
 {
-    internal const string ResourceGroup = "blog";
+    private const string ResourceGroup = AzureDeploymentOptions.ResourceGroupName;
     internal const string IdentityName = "github-MattKotsenas-blog";
     internal const string CredentialName = "github-main-immutable";
     internal const string Issuer = "https://token.actions.githubusercontent.com";
@@ -16,7 +16,7 @@ internal static class BootstrapPreflight
     internal const string SubjectPrefix = "repo:MattKotsenas@51421/MattKotsenas@8395662";
     internal const string Subject = SubjectPrefix + ":ref:refs/heads/main";
 
-    internal static async Task<string> VerifyAsync(IOptions<BootstrapAzureOptions> options, IEnumerable<ParameterResource> requiredGroups, CancellationToken cancellationToken)
+    internal static async Task<string> VerifyAsync(IOptions<AzureDeploymentOptions> options, IEnumerable<ParameterResource> requiredGroups, CancellationToken cancellationToken)
     {
         var target = options.Value;
         var subscriptionId = target.SubscriptionId!;

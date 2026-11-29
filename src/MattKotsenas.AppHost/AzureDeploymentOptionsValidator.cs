@@ -2,9 +2,9 @@ using Microsoft.Extensions.Options;
 
 namespace MattKotsenas.AppHost;
 
-internal sealed class BootstrapAzureOptionsValidator : IValidateOptions<BootstrapAzureOptions>
+internal sealed class AzureDeploymentOptionsValidator : IValidateOptions<AzureDeploymentOptions>
 {
-    public ValidateOptionsResult Validate(string? name, BootstrapAzureOptions options)
+    public ValidateOptionsResult Validate(string? name, AzureDeploymentOptions options)
     {
         List<string> failures = [];
         if (!Guid.TryParseExact(options.SubscriptionId, "D", out _))
@@ -15,7 +15,7 @@ internal sealed class BootstrapAzureOptionsValidator : IValidateOptions<Bootstra
         {
             failures.Add("Azure:Location is required.");
         }
-        if (!string.Equals(options.ResourceGroup, BootstrapPreflight.ResourceGroup, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(options.ResourceGroup, AzureDeploymentOptions.ResourceGroupName, StringComparison.OrdinalIgnoreCase))
         {
             failures.Add("Azure:ResourceGroup must be 'blog' (case-insensitive).");
         }
