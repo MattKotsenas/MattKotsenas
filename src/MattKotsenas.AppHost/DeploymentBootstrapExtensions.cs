@@ -19,10 +19,6 @@ internal static class DeploymentBootstrapExtensions
         IResourceBuilder<ParameterResource> dnsGroup,
         IResourceBuilder<ParameterResource> legacyGroup)
     {
-        builder.Configuration["Azure:ResourceGroup"] ??= BootstrapPreflight.ResourceGroup;
-        builder.Services.AddOptions<BootstrapAzureOptions>()
-            .Bind(builder.Configuration.GetSection("Azure"));
-        builder.Services.AddSingleton<IValidateOptions<BootstrapAzureOptions>, BootstrapAzureOptionsValidator>();
         string? verifiedTenantId = null;
 
         var bootstrap = builder.AddAzureInfrastructure("deployment-bootstrap", infrastructure =>
@@ -72,7 +68,7 @@ internal static class DeploymentBootstrapExtensions
                     return;
                 }
 
-                var options = context.Services.GetRequiredService<IOptions<BootstrapAzureOptions>>();
+                var options = context.Services.GetRequiredService<IOptions<AzureDeploymentOptions>>();
                 verifiedTenantId = await BootstrapPreflight.VerifyAsync(options, [dnsGroup.Resource, legacyGroup.Resource], context.CancellationToken);
                 context.Summary.Add("Bootstrap target", $"{options.Value.SubscriptionId}/{options.Value.ResourceGroup}");
                 context.Summary.Add("GitHub subject", BootstrapPreflight.Subject);
@@ -89,7 +85,7 @@ internal static class DeploymentBootstrapExtensions
                 var subscriptionId = await bootstrap.GetOutput("subscriptionId").GetValueAsync(cancellationToken);
                 await GitHubBootstrap.ConfigureAsync(
                     clientId, tenantId, subscriptionId,
-                    context.Services.GetRequiredService<IOptions<BootstrapAzureOptions>>().Value.SubscriptionId, verifiedTenantId, cancellationToken);
+                    context.Services.GetRequiredService<IOptions<AzureDeploymentOptions>>().Value.SubscriptionId, verifiedTenantId, cancellationToken);
                 context.Summary.Add("GitHub repository variables", "AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID");
             });
 

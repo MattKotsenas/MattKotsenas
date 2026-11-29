@@ -1,22 +1,23 @@
 # Container Apps migration checklist
 
-Track temporary migration permissions and rollout gates here. The live identity handoff and traffic cutover
-remain pending. Preserve resource identities, records, values, TTLs, and the four public hostnames until their
-specific migration step is approved. Certificates, DNS/traffic, retirement of existing access, and the workflow's
-disabled schedule each require a separate rollout decision.
+Track temporary migration permissions and rollout gates here. The scoped deployment identity handoff,
+fresh main-only preview deployment, and retirement of the superseded application identity are complete.
+Public traffic remains on App Service. Preserve resource identities, records, values, TTLs, and the four public
+hostnames until their specific migration step is approved. Certificate execution, binding, DNS ownership/traffic,
+and legacy cleanup require separate rollout decisions. The public HTTPS schedule remains active.
 
 | Item | Current state | Removal or completion gate |
 | --- | --- | --- |
-| Deployment bootstrap | The existing AppHost defines a native `bootstrap` target for the managed identity and GitHub variable handoff | Review/merge source, explicitly approve the handoff, and validate a fresh main-only OIDC preview deployment |
-| Old deployment identity and subscription-wide grants | Retained for recovery during handoff | Inventory direct/inherited access, prove the new identity works, then separately approve retirement; inherited grants require action at their parent scope |
-| Custom ACR push grant | Source uses Contributor-based deployment push and native runtime pull | Validate push and runtime pull with the new identity, then explicitly remove obsolete live push assignments and `AZURE_DEPLOYMENT_PRINCIPAL_ID` |
-| Existing preview ACR | Read-only inventory shows `LegacyRegistryPermissions`; the separate runtime identity already has `AcrPull` | Preserve the registry and native pull identity; validate image push and runtime pull during the approved preview deployment |
+| Deployment bootstrap | Managed identity and GitHub variable handoff completed; a fresh main-only OIDC preview deployment succeeded | Preserve the scoped identity and immutable-main federation; changes to trust or authority require review |
+| Old deployment identity and subscription-wide grants | Superseded application, federation, home service principal, and three direct grants retired after separate approval | Keep the independent recovery operator and the new managed identity |
+| Custom ACR push grant | Scoped deployment push and runtime pull verified; obsolete old-principal AcrPush and `AZURE_DEPLOYMENT_PRINCIPAL_ID` removed | Preserve the new deployment authority and the runtime identity's exact-registry AcrPull grant |
+| Existing preview ACR | `LegacyRegistryPermissions`; fresh scoped deployment pushed an image and the runtime identity pulled it successfully | Preserve the registry and separate runtime pull identity |
 | DNS deployment authority | Bootstrap temporarily grants Template Spec Contributor in `dns` and DNS Zone Contributor on both existing zones | Transfer root website-record declarations to the shared DNS owner while preserving values; decide the steady-state child-zone/record boundary. Explicitly revoke each unused grant and remove its `MigrationPermissions.cs` declaration |
 | Legacy Web App lookup | Application reads hostname/verification data; bootstrap grants Reader on the exact `mattkotsenas` site in `Default-Web-WestUS` | After certificate readiness and approved traffic cutover, remove the lookup and its callers/parameters/artifacts; separately revoke Reader when unused |
 | Existing production DNS targets | Records target App Service during preview | Audit all eight modeled record sets and delegation, preserve TTLs/verification values through ownership handoff, prepare certificates, then separately approve and verify the traffic change |
-| Certificate preparation | Custom-domain binding stays disabled until a certificate name is supplied | Prepare and validate all four names before traffic changes; keep rollback targets. Manual HTTPS checks establish current TLS/HTTP health; certificate rollover needs separate verification |
+| Certificate preparation | [Dedicated Aspire preparation target](prepare-container-app-certificates.md) declares certificates and challenge DNS; live TXT behavior remains unverified and all bindings stay disabled | Separately approve the first preparation and its confirmed TXT owner, prove issuance, then separately approve persistent bindings and validate all four names before traffic changes; renewal needs separate evidence |
 | Legacy production deployment job | `deploy-legacy-web-app-until-container-cutover` continues serving production | After validated Container Apps cutover and an agreed rollback window, explicitly approve removal of the legacy job, publish-profile secret, and obsolete App Service resources |
-| Public HTTPS schedule | Workflow definition retained; GitHub schedule disabled | Re-enable only on request. Local checks remain available; fingerprint rollover requires separate verification |
+| Public HTTPS schedule | Workflow remains active | Leave it active; fingerprint rollover requires separate verification |
 
 ## Verification at each handoff
 

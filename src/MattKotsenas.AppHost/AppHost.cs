@@ -3,6 +3,8 @@ using MattKotsenas.Hosting.Azure.Dns;
 
 using Aspire.Hosting.Azure;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 var builder = DistributedApplication.CreateBuilder(args);
 builder.AddPublicHttpsHealthCheckPipeline(
@@ -32,6 +34,11 @@ var blog = builder
 
 if (builder.ExecutionContext.IsPublishMode)
 {
+    builder.Configuration["Azure:ResourceGroup"] ??= AzureDeploymentOptions.ResourceGroupName;
+    builder.Services.AddOptions<AzureDeploymentOptions>()
+        .Bind(builder.Configuration.GetSection("Azure"));
+    builder.Services.AddSingleton<IValidateOptions<AzureDeploymentOptions>, AzureDeploymentOptionsValidator>();
+
     builder.AddAzureContainerAppEnvironment("container-apps")
         .WithDashboard(false);
 
@@ -42,9 +49,10 @@ if (builder.ExecutionContext.IsPublishMode)
     var legacyWeb = builder.AddLegacyWebAppReference(legacyResourceGroup);
     var dnsResourceGroup = builder.AddParameter(
         "dnsResourceGroupName",
-        "dns",
+        () => builder.Configuration["Parameters:dnsResourceGroupName"] ?? "dns",
         publishValueAsDefault: true);
     builder.AddDeploymentBootstrap(dnsResourceGroup, legacyResourceGroup);
+    builder.AddCertificatePreparation(dnsResourceGroup);
     var rootZoneName = builder.AddParameter(
         "rootDnsZoneName",
         BlogDomains.Root,
@@ -124,7 +132,7 @@ if (builder.ExecutionContext.IsPublishMode)
         publishValueAsDefault: true);
     var rootCertificateName = builder.AddParameter(
         "rootCustomDomainCertificateName",
-        string.Empty,
+        () => builder.Configuration["Parameters:rootCustomDomainCertificateName"] ?? string.Empty,
         publishValueAsDefault: true).AsOptional();
     var rootWwwDomain = builder.AddParameter(
         "rootWwwCustomDomain",
@@ -132,7 +140,7 @@ if (builder.ExecutionContext.IsPublishMode)
         publishValueAsDefault: true);
     var rootWwwCertificateName = builder.AddParameter(
         "rootWwwCustomDomainCertificateName",
-        string.Empty,
+        () => builder.Configuration["Parameters:rootWwwCustomDomainCertificateName"] ?? string.Empty,
         publishValueAsDefault: true).AsOptional();
     var blogDomain = builder.AddParameter(
         "blogCustomDomain",
@@ -140,7 +148,7 @@ if (builder.ExecutionContext.IsPublishMode)
         publishValueAsDefault: true);
     var blogCertificateName = builder.AddParameter(
         "blogCustomDomainCertificateName",
-        string.Empty,
+        () => builder.Configuration["Parameters:blogCustomDomainCertificateName"] ?? string.Empty,
         publishValueAsDefault: true).AsOptional();
     var blogWwwDomain = builder.AddParameter(
         "blogWwwCustomDomain",
@@ -148,7 +156,7 @@ if (builder.ExecutionContext.IsPublishMode)
         publishValueAsDefault: true);
     var blogWwwCertificateName = builder.AddParameter(
         "blogWwwCustomDomainCertificateName",
-        string.Empty,
+        () => builder.Configuration["Parameters:blogWwwCustomDomainCertificateName"] ?? string.Empty,
         publishValueAsDefault: true).AsOptional();
 
     blog.PublishAsAzureContainerApp((_, containerApp) =>

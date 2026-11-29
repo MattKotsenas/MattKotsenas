@@ -2,13 +2,15 @@
 
 An authorized operator runs `dotnet aspire do bootstrap` to provision the GitHub deployment identity and
 configure this repository's Azure variables. The existing AppHost in `src/MattKotsenas.AppHost` defines both
-bootstrap and application resources. Native pipeline targets select which resources to provision.
+bootstrap, application, and certificate-preparation resources. Pipeline targets select which resources to provision.
+The [migration checklist](container-app-migration.md) records current rollout status. Certificate preparation
+has its own command and does not require rerunning bootstrap.
 
 ## Authority and prerequisites
 
 Bootstrap changes Azure resources, role assignments, GitHub OIDC configuration, and repository variables.
-Obtain approval for the identity and variable handoff before running it. Retain a recovery operator and the
-old deployment identity until the new identity has passed an approved deployment validation.
+Obtain approval for the identity and variable handoff before running it. During an identity replacement, retain
+a recovery operator and the superseded identity until the new identity passes an approved deployment validation.
 
 Authenticate Azure CLI and GitHub CLI as the authorized operator. The operator needs Azure deployment and
 role-assignment authority at the scopes below, plus permission to configure this repository's Actions OIDC
@@ -65,7 +67,7 @@ the authority boundary. Retiring superseded subscription-wide grants requires a 
 ## Publish and deploy
 
 Preserve local work before generating artifacts. Review the generated diff before rerunning checks or deploying.
-Publish exports the full application and bootstrap model to one `generated/azure` tree:
+Publish exports the full application, bootstrap, and certificate-preparation model to one `generated/azure` tree:
 
 ```bash
 dotnet aspire publish --output-path generated/azure --environment preview --non-interactive
@@ -77,8 +79,9 @@ Run the appropriate native target for the intended operation. Routine applicatio
 dotnet aspire deploy --environment preview --non-interactive
 ```
 
-Routine deployment provisions application resources and leaves bootstrap modules and GitHub settings actions
-unselected. CI uses this native deploy command for the preview workflow.
+Routine deployment provisions application resources and leaves bootstrap, certificate preparation, and GitHub
+settings actions unselected. CI uses this deploy command for the preview workflow. See
+[certificate preparation](prepare-container-app-certificates.md) for its separate approval and command.
 
 CI checks generated output through `WithOutputDiffing` and the `publish-and-diff` target:
 
@@ -90,7 +93,7 @@ This command regenerates files, then fails if selected output differs. It change
 drift failure. Review those changes, regenerate intentionally, and commit approved artifacts before rerunning
 the check.
 
-## Controlled rollout
+## Procedure for an approved identity replacement
 
 1. Review the generated templates and inventory the existing deployment identity, direct/inherited grants,
    repository variables, and OIDC configuration. Retain recovery access through validation.
@@ -107,8 +110,8 @@ the check.
    the old identity, obsolete custom push assignments, and `AZURE_DEPLOYMENT_PRINCIPAL_ID`. Inventory grants
    at their actual scopes. Incremental deployment preserves grants omitted from templates.
 
-The live identity handoff remains pending. This source work authorizes no Azure changes. Certificate and
-traffic changes have their own approval gates in the [migration checklist](container-app-migration.md).
+These steps describe an identity replacement, not outstanding migration tasks. Running them requires separate
+approval. Follow the [migration checklist](container-app-migration.md) for current completion and removal gates.
 
 ## Reruns and failures
 

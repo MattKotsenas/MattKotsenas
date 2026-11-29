@@ -76,6 +76,30 @@ module migration_legacy_reader 'migration-legacy-reader/migration-legacy-reader.
   }
 }
 
+module certificate_request 'certificate-request/certificate-request.bicep' = {
+  name: 'certificate-request'
+  scope: rg
+  params: {
+    location: location
+    environmentName: ''
+    certificateName: ''
+    hostname: ''
+    certificateLocation: ''
+    createMode: ''
+  }
+}
+
+module certificate_validation 'certificate-validation/certificate-validation.bicep' = {
+  name: 'certificate-validation'
+  scope: resourceGroup(dnsResourceGroupName)
+  params: {
+    location: location
+    zoneName: ''
+    recordName: ''
+    token: ''
+  }
+}
+
 module root_zone 'root-zone/root-zone.bicep' = {
   name: 'root-zone'
   scope: resourceGroup(dnsResourceGroupName)

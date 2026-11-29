@@ -95,7 +95,7 @@ public sealed class BootstrapTests
         builder.Configuration["Azure:Location"] = location;
         builder.Configuration["Azure:ResourceGroup"] = group;
         await using var app = await builder.BuildAsync(token);
-        var options = app.Services.GetRequiredService<IOptions<BootstrapAzureOptions>>();
+        var options = app.Services.GetRequiredService<IOptions<AzureDeploymentOptions>>();
         var error = await Assert.ThrowsAsync<OptionsValidationException>(() => BootstrapPreflight.VerifyAsync(options, [], token));
         Assert.StartsWith(expectedKey, Assert.Single(error.Failures), StringComparison.Ordinal);
     }
@@ -112,7 +112,7 @@ public sealed class BootstrapTests
         builder.Configuration["Azure:ResourceGroup"] = group;
         builder.Configuration["Azure:TenantId"] = tenant;
         await using var app = await builder.BuildAsync(token);
-        var target = app.Services.GetRequiredService<IOptions<BootstrapAzureOptions>>().Value;
+        var target = app.Services.GetRequiredService<IOptions<AzureDeploymentOptions>>().Value;
         Assert.Equal(subscription, target.SubscriptionId);
         Assert.Equal(location, target.Location);
         Assert.Equal(group, target.ResourceGroup);
@@ -128,7 +128,7 @@ public sealed class BootstrapTests
         builder.Configuration["Azure:Location"] = string.Empty;
         builder.Configuration["Azure:ResourceGroup"] = "other";
         await using var app = await builder.BuildAsync(token);
-        var options = app.Services.GetRequiredService<IOptions<BootstrapAzureOptions>>();
+        var options = app.Services.GetRequiredService<IOptions<AzureDeploymentOptions>>();
         var error = Assert.Throws<OptionsValidationException>(() => options.Value);
         Assert.Equal(
             ["Azure:SubscriptionId", "Azure:Location", "Azure:ResourceGroup"],
