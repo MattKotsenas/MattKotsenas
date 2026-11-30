@@ -9,6 +9,19 @@ public sealed class CustomDomainTests
 {
     [Theory]
     [InlineData("rootCustomDomainCertificateName", "managed-kotsenas-com-txt")]
+    [InlineData("rootWwwCustomDomainCertificateName", "")]
+    [InlineData("blogCustomDomainCertificateName", "")]
+    [InlineData("blogWwwCustomDomainCertificateName", "")]
+    public void CheckedInConfigurationAssignsOnlyApexCertificate(string name, string expectedCertificate)
+    {
+        using var configuration = new ConfigurationManager();
+        configuration.AddJsonFile(Path.Combine(Projects.MattKotsenas_AppHost.ProjectPath, "appsettings.json"));
+
+        Assert.Equal(expectedCertificate, configuration[$"Parameters:{name}"] ?? string.Empty);
+    }
+
+    [Theory]
+    [InlineData("rootCustomDomainCertificateName", "managed-kotsenas-com-txt")]
     [InlineData("rootWwwCustomDomainCertificateName", "managed-www-kotsenas-com-txt")]
     [InlineData("blogCustomDomainCertificateName", "managed-matt-kotsenas-com-txt")]
     [InlineData("blogWwwCustomDomainCertificateName", "managed-www-matt-kotsenas-com")]
@@ -51,6 +64,10 @@ public sealed class CustomDomainTests
                     "--operation", "publish",
                 ],
                 cancellationToken);
+        appHost.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            [$"Parameters:{domainParameterName}CertificateName"] = string.Empty,
+        });
         appHost.Services.Configure<PipelineOptions>(
             options => options.Step = WellKnownPipelineSteps.BeforeStart);
         await using var app = await appHost.BuildAsync(cancellationToken);
