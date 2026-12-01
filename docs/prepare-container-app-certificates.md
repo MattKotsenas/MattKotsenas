@@ -138,22 +138,21 @@ Never delete a partial request or verification record merely to make a rerun pas
 
 ## Bind and verify separately
 
-Preparation leaves the four certificate-name parameters unchanged. After separate binding approval, persist
-the approved names under `Parameters` in the AppHost's checked-in configuration before deploying. The current
-partial `src/MattKotsenas.AppHost/appsettings.json` fragment assigns only the verified apex certificate:
+Preparation and binding share the certificate-naming rule in `BlogDomains.ManagedCertificateName`.
+`AppHost.cs` enables the apex binding by default using that shared identity. The other three certificate-name
+parameters have empty defaults, so those bindings remain disabled. There is no copied certificate name in
+`appsettings.json` and no dependency on running certificate preparation during ordinary deployment.
 
-```json
-{
-  "Parameters": {
-    "rootCustomDomainCertificateName": "managed-kotsenas-com-txt"
-  }
-}
-```
+Keep each additional binding a separate rollout decision. Its approved default can reference the same
+shared naming rule after its certificate is ready. The binding must remain declared after migration;
+automatic renewal does not require changing the managed certificate's resource name.
 
-The other parameters are `rootWwwCustomDomainCertificateName`, `blogCustomDomainCertificateName`, and
-`blogWwwCustomDomainCertificateName`. Empty names keep bindings disabled. Persisting the approved values
-lets later routine deployments reconstruct the approved bindings instead of relying on portal edits or
-one-off shell settings. Review configuration-provider overrides before each deployment.
+The existing parameters remain supported as optional overrides under `Parameters`:
+`rootCustomDomainCertificateName`, `rootWwwCustomDomainCertificateName`, `blogCustomDomainCertificateName`,
+and `blogWwwCustomDomainCertificateName`. An absent override uses the AppHost default, an empty string disables
+the binding, and a nonempty value explicitly selects a managed certificate in the same environment. No override
+is needed for the current apex binding. Persist intentional overrides in checked-in configuration rather than
+relying on portal edits or one-off shell settings, and review configuration-provider overrides before deploying.
 
 Test a bound hostname directly without changing public DNS. For the current apex environment:
 
