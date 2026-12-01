@@ -55,9 +55,7 @@ internal sealed class CertificatePreparation
         }
 
         ZoneName = Hostname is BlogDomains.Blog or "www." + BlogDomains.Blog ? BlogDomains.Blog : BlogDomains.Root;
-        CertificateName = Hostname == "www." + BlogDomains.Blog
-            ? "managed-www-matt-kotsenas-com"
-            : $"managed-{Hostname.Replace('.', '-')}-txt";
+        CertificateName = BlogDomains.ManagedCertificateName(Hostname);
         _applicationId = new($"/subscriptions/{azure.SubscriptionId}/resourceGroups/{azure.ResourceGroup}/providers/Microsoft.App/containerApps/blog");
         var zoneId = $"/subscriptions/{azure.SubscriptionId}/resourceGroups/{dnsGroup}/providers/Microsoft.Network/dnsZones/{ZoneName}";
         // A token never supplies the owner. This input must come from confirmed provider instructions.

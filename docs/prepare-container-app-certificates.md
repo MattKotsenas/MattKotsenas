@@ -11,17 +11,19 @@ Routine deployment, bootstrap, and public-health checks exclude both preparation
 
 ## Service behavior and approval
 
-Live TXT issuance with traffic still on App Service is unverified. The
-[ARM managed-certificate API](https://learn.microsoft.com/rest/api/containerapps/managed-certificates/create-or-update?view=rest-containerapps-2025-07-01)
+The approved apex pilot issued `managed-kotsenas-com-txt` for `kotsenas.com` using a TXT record at `@` in the
+`kotsenas.com` zone while public traffic remained on App Service.
+
+The [ARM managed-certificate API](https://learn.microsoft.com/en-us/rest/api/resource-manager/containerapps/managed-certificates/create-or-update?view=rest-resource-manager-containerapps-2025-07-01)
 and the pinned Azure provisioning SDK support TXT validation and a returned validation token.
 The [managed certificate guide](https://learn.microsoft.com/azure/container-apps/custom-domains-managed-certificates)
-documents public reachability and traffic-DNS requirements for issuance and renewal. The command cannot establish
-an exception to those requirements.
+documents public reachability and traffic-DNS requirements. The pilot establishes initial apex issuance,
+not renewal eligibility or certificate coverage for the other hostnames.
 
-A first approved pilot must establish that Azure exposes a usable token while its request is pending and can
-complete validation without changing traffic routing. A token does not identify its TXT owner. Confirm the
-record name and zone from provider instructions before configuring `ValidationRecordName`; the implementation
-deliberately supplies no guessed owner. Stop if those instructions are unavailable.
+A token does not identify its TXT owner. The apex pilot's verified owner is `@`; do not assume that layout
+works for the other names. In particular, a TXT record cannot coexist with a CNAME at the same owner.
+Confirm the record name and zone for each hostname before configuring `ValidationRecordName`; the
+implementation deliberately supplies no default owner.
 
 Approval to merge this source does not authorize execution. Approve the exact certificate request before
 starting the command. When a new TXT record is needed, Aspire presents its resource ID, TTL, and exact value
@@ -136,22 +138,33 @@ Never delete a partial request or verification record merely to make a rerun pas
 
 ## Bind and verify separately
 
-Preparation leaves the four certificate-name parameters unchanged. After separate binding approval, persist
-the approved names under `Parameters` in the AppHost's checked-in configuration before deploying. For example,
-this partial `src/MattKotsenas.AppHost/appsettings.json` fragment assigns only the root-www binding:
+Preparation and binding share the certificate-naming rule in `BlogDomains.ManagedCertificateName`.
+`AppHost.cs` enables the apex binding by default using that shared identity. The other three certificate-name
+parameters have empty defaults, so those bindings remain disabled. There is no copied certificate name in
+`appsettings.json` and no dependency on running certificate preparation during ordinary deployment.
 
-```json
-{
-  "Parameters": {
-    "rootWwwCustomDomainCertificateName": "managed-www-kotsenas-com-txt"
-  }
-}
+Keep each additional binding a separate rollout decision. Its approved default can reference the same
+shared naming rule after its certificate is ready. The binding must remain declared after migration;
+automatic renewal does not require changing the managed certificate's resource name.
+
+The existing parameters remain supported as optional overrides under `Parameters`:
+`rootCustomDomainCertificateName`, `rootWwwCustomDomainCertificateName`, `blogCustomDomainCertificateName`,
+and `blogWwwCustomDomainCertificateName`. An absent override uses the AppHost default, an empty string disables
+the binding, and a nonempty value explicitly selects a managed certificate in the same environment. No override
+is needed for the current apex binding. Persist intentional overrides in checked-in configuration rather than
+relying on portal edits or one-off shell settings, and review configuration-provider overrides before deploying.
+
+Test a bound hostname directly without changing public DNS. For the current apex environment:
+
+```bash
+curl --noproxy '*' --fail-with-body \
+  --resolve kotsenas.com:443:4.148.87.198 \
+  https://kotsenas.com/
 ```
 
-The other parameters are `rootCustomDomainCertificateName`, `blogCustomDomainCertificateName`, and
-`blogWwwCustomDomainCertificateName`. Empty names keep bindings disabled. Persisting the approved values
-lets later routine deployments reconstruct the approved bindings instead of relying on portal edits or
-one-off shell settings. Review configuration-provider overrides before each deployment.
+Do not disable certificate verification or follow redirects to App Service. Require the expected HTTP
+response and site content from the Container Apps address. The apex pilot returned HTTP 200 with the same
+homepage as the unchanged preview image.
 
 Before traffic changes, verify all four hostnames against Container Apps using their public Host/SNI names
 and certificate validation while public DNS still routes to App Service. Establish renewal eligibility and

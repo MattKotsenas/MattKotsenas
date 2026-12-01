@@ -9,6 +9,33 @@ public sealed class CustomDomainTests
 {
     [Theory]
     [InlineData("rootCustomDomainCertificateName", "managed-kotsenas-com-txt")]
+    [InlineData("rootWwwCustomDomainCertificateName", "")]
+    [InlineData("blogCustomDomainCertificateName", "")]
+    [InlineData("blogWwwCustomDomainCertificateName", "")]
+    public async Task DefaultBindingsUseSharedCertificateIdentity(string name, string expectedCertificate)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.MattKotsenas_AppHost>(
+            ["--operation", "publish"], token);
+        appHost.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            [$"Parameters:{name}"] = null,
+        });
+        appHost.Services.Configure<PipelineOptions>(options => options.Step = WellKnownPipelineSteps.BeforeStart);
+        await using var app = await appHost.BuildAsync(token);
+        await app.StartAsync(token);
+        var parameters = app.Services.GetRequiredService<DistributedApplicationModel>().Resources.OfType<ParameterResource>();
+        var certificate = Assert.Single(parameters, parameter => parameter.Name == name);
+
+        Assert.Equal(expectedCertificate, await certificate.GetValueAsync(token));
+
+        await app.Services.GetRequiredService<ParameterProcessor>().InitializeParametersAsync([certificate]);
+
+        Assert.Equal(expectedCertificate, await certificate.GetValueAsync(token));
+    }
+
+    [Theory]
+    [InlineData("rootCustomDomainCertificateName", "managed-apex-alternate")]
     [InlineData("rootWwwCustomDomainCertificateName", "managed-www-kotsenas-com-txt")]
     [InlineData("blogCustomDomainCertificateName", "managed-matt-kotsenas-com-txt")]
     [InlineData("blogWwwCustomDomainCertificateName", "managed-www-matt-kotsenas-com")]
@@ -51,6 +78,10 @@ public sealed class CustomDomainTests
                     "--operation", "publish",
                 ],
                 cancellationToken);
+        appHost.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            [$"Parameters:{domainParameterName}CertificateName"] = string.Empty,
+        });
         appHost.Services.Configure<PipelineOptions>(
             options => options.Step = WellKnownPipelineSteps.BeforeStart);
         await using var app = await appHost.BuildAsync(cancellationToken);

@@ -132,7 +132,7 @@ if (builder.ExecutionContext.IsPublishMode)
         publishValueAsDefault: true);
     var rootCertificateName = builder.AddParameter(
         "rootCustomDomainCertificateName",
-        () => builder.Configuration["Parameters:rootCustomDomainCertificateName"] ?? string.Empty,
+        () => builder.Configuration["Parameters:rootCustomDomainCertificateName"] ?? BlogDomains.ManagedCertificateName(BlogDomains.Root),
         publishValueAsDefault: true).AsOptional();
     var rootWwwDomain = builder.AddParameter(
         "rootWwwCustomDomain",
