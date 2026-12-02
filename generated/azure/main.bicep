@@ -100,6 +100,14 @@ module certificate_validation 'certificate-validation/certificate-validation.bic
   }
 }
 
+module static_site_candidate 'static-site-candidate/static-site-candidate.bicep' = {
+  name: 'static-site-candidate'
+  scope: rg
+  params: {
+    location: location
+  }
+}
+
 module root_zone 'root-zone/root-zone.bicep' = {
   name: 'root-zone'
   scope: resourceGroup(dnsResourceGroupName)
