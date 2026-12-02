@@ -6,6 +6,14 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      destination:
+        description: Deployment destination
+        type: choice
+        default: container-app
+        options:
+          - container-app
+          - static-site-candidate
 
 permissions:
   contents: read
@@ -52,6 +60,7 @@ jobs:
           --configuration Release
           --no-build
           --no-restore
+          -p:TestingPlatformShowTestsFailure=true
 
   build:
     runs-on: ubuntu-latest
@@ -97,7 +106,7 @@ jobs:
   deploy-container-app:
     needs: [apphost, build]
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.destination != 'static-site-candidate'
     permissions:
       contents: read
       id-token: write
@@ -124,3 +133,43 @@ jobs:
           Azure__ResourceGroup: blog
           Azure__SubscriptionId: ${{ vars.AZURE_SUBSCRIPTION_ID }}
         run: dotnet aspire deploy --environment preview --non-interactive
+
+  deploy-static-site-candidate:
+    needs: [apphost, build]
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.destination == 'static-site-candidate'
+    timeout-minutes: 15
+    concurrency:
+      group: deploy-static-site-candidate
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore .NET tools
+        run: dotnet tool restore
+
+      - name: Download the Hugo artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: site/
+
+      - name: Sign in to Azure
+        uses: azure/login@8216e11d8cd9b42fe925c852af8e76311ff067ac # v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Publish candidate content with Aspire
+        env:
+          Azure__SubscriptionId: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          StaticSiteCandidate__ArtifactDirectory: ${{ github.workspace }}/site
+        run: dotnet aspire do publish-static-site-candidate --environment preview --non-interactive

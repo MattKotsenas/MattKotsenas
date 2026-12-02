@@ -125,3 +125,27 @@ requires inspection and explicit repair; automatic rollback is unavailable.
 
 Preserve the managed identity during recovery. Recreating it changes its principal while existing role-assignment
 names can remain, requiring explicit stale-assignment cleanup and another approved variable handoff.
+
+## Publish to the Static Web Apps candidate
+
+On `main`, run **Build and Deploy** with **Deployment destination** set to
+`static-site-candidate` after approval to publish. The default dispatch still deploys Container Apps.
+A candidate dispatch does not run that deployment or the App Service push job. It uses the three
+Azure repository variables from bootstrap. The existing deployment identity's Contributor grant
+on `blog` allows it to retrieve the candidate's deployment key; no new grant is needed.
+
+The workflow downloads its prebuilt Hugo artifact and runs
+`dotnet aspire do publish-static-site-candidate`. Aspire checks the existing Standard app in
+`blog` and requires all four custom domains to be ready before retrieving its deployment key.
+Aspire retrieves the site's existing key for each run and passes it to the pinned upload client
+in memory. It is not stored as a GitHub secret or workflow output. The client uploads a separate copy of the artifact, without the IIS `web.config`. The
+generated routing rules preserve sibling `.html` redirects, though those redirects can drop query
+parameters.
+
+The target does not run an ARM deployment, change custom domains or DNS, or provision certificates.
+After upload, it verifies the homepage at the candidate's stable inbound address for the app's
+default hostname and all four custom names, using trusted HTTPS with at least 30 days of certificate
+validity. The checks do not rely on public routing. It also checks the generated historical redirects,
+root index query preservation, and 404 behavior. If the upload or verification fails, inspect the
+candidate before re-running; a failed check does not roll back an upload.
+Production routing and certificate renewal are separate rollout gates.

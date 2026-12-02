@@ -53,6 +53,7 @@ if (builder.ExecutionContext.IsPublishMode)
         publishValueAsDefault: true);
     builder.AddDeploymentBootstrap(dnsResourceGroup, legacyResourceGroup);
     builder.AddCertificatePreparation(dnsResourceGroup);
+    builder.AddStaticSiteCandidate();
     var rootZoneName = builder.AddParameter(
         "rootDnsZoneName",
         BlogDomains.Root,
