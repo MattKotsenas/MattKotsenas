@@ -34,13 +34,6 @@ internal static class LegacyWebAppExtensions
 
                 infrastructure.Add(
                     new ProvisioningOutput(
-                        "defaultHostName",
-                        typeof(string))
-                    {
-                        Value = new MemberExpression(websiteProperties, "defaultHostName"),
-                    });
-                infrastructure.Add(
-                    new ProvisioningOutput(
                         "customDomainVerificationId",
                         typeof(string))
                     {

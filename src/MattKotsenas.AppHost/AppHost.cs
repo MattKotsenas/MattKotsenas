@@ -62,11 +62,6 @@ if (builder.ExecutionContext.IsPublishMode)
         "blogDnsZoneName",
         BlogDomains.Blog,
         publishValueAsDefault: true);
-    // App Service does not expose its shared inbound address through ARM.
-    var legacyWebInboundIpAddress = builder.AddParameter(
-        "legacyWebInboundIpAddress",
-        "168.62.20.37",
-        publishValueAsDefault: true);
     var legacyRootVerificationId = builder.AddParameter(
         "legacyRootVerificationId",
         "F883000E15157DBAA27BE77E3C2BFB8F5B8D3E5BED81331607354AA636C349BE",
@@ -81,20 +76,10 @@ if (builder.ExecutionContext.IsPublishMode)
         .PublishAsExisting(blogZoneName, dnsResourceGroup);
     blogZone.Resource.Scope =
         new AzureBicepResourceScope(dnsResourceGroup.Resource);
-    var defaultHostName = legacyWeb.GetOutput("defaultHostName");
     var verificationId =
         legacyWeb.GetOutput("customDomainVerificationId");
 
-    rootZone
-        .AddARecordSet(
-            "root-apex",
-            "@")
-        .WithAddress(legacyWebInboundIpAddress);
-    rootZone
-        .AddCnameRecordSet(
-            "root-www",
-            "www")
-        .WithTarget(defaultHostName);
+    // Production routing changes and rollback are operator-owned, not part of preview deployment.
     rootZone
         .AddTxtRecordSet(
             "root-apex-verification",
@@ -106,16 +91,6 @@ if (builder.ExecutionContext.IsPublishMode)
             "root-www-verification",
             "asuid.www")
         .WithRecord(verificationId);
-    blogZone
-        .AddARecordSet(
-            "blog-apex",
-            "@")
-        .WithAddress(legacyWebInboundIpAddress);
-    blogZone
-        .AddCnameRecordSet(
-            "blog-www",
-            "www")
-        .WithTarget(defaultHostName);
     blogZone
         .AddTxtRecordSet(
             "blog-apex-verification",

@@ -26,7 +26,7 @@ The subscription must be explicit and the hosting resource group is fixed to `bl
 | `blog` resource group | Contributor; Role Based Access Control Administrator | Aspire manages the application, registry, runtime identities, and assignments |
 | `dns` resource group | Template Spec Contributor | Temporary deployment authority for the existing DNS modules |
 | `kotsenas.com` and `matt.kotsenas.com` zones in `dns` | DNS Zone Contributor on each zone | Temporary record-update authority |
-| `mattkotsenas` Web App in `Default-Web-WestUS` | Reader on the exact site | Temporary legacy hostname/verification lookup |
+| `mattkotsenas` Web App in `Default-Web-WestUS` | Reader on the exact site | Temporary legacy verification ID lookup |
 
 The `blog` roles grant application-level authority. External grants are isolated in `MigrationPermissions.cs`;
 see their [removal gates](container-app-migration.md).
