@@ -12,8 +12,6 @@ param dnsResourceGroupName string = 'dns'
 
 param rootDnsZoneName string = 'kotsenas.com'
 
-param legacyWebInboundIpAddress string = '168.62.20.37'
-
 param legacyRootVerificationId string = 'F883000E15157DBAA27BE77E3C2BFB8F5B8D3E5BED81331607354AA636C349BE'
 
 param blogDnsZoneName string = 'matt.kotsenas.com'
@@ -114,8 +112,6 @@ module root_zone 'root-zone/root-zone.bicep' = {
   params: {
     location: location
     rootDnsZoneName: rootDnsZoneName
-    root_apex_address_0: legacyWebInboundIpAddress
-    root_www_target_0: legacy_web.outputs.defaultHostName
     root_apex_verification_record_0: legacy_web.outputs.customDomainVerificationId
     root_apex_verification_record_1: legacyRootVerificationId
     root_www_verification_record_0: legacy_web.outputs.customDomainVerificationId
@@ -128,8 +124,6 @@ module blog_zone 'blog-zone/blog-zone.bicep' = {
   params: {
     location: location
     blogDnsZoneName: blogDnsZoneName
-    blog_apex_address_0: legacyWebInboundIpAddress
-    blog_www_target_0: legacy_web.outputs.defaultHostName
     blog_apex_verification_record_0: legacy_web.outputs.customDomainVerificationId
     blog_www_verification_record_0: legacy_web.outputs.customDomainVerificationId
   }

@@ -35,13 +35,14 @@ the full model to `generated/azure`; CI checks that output with `publish-and-dif
 
 ## Azure DNS
 
-The publish model owns website records within the existing Azure DNS zones in resource group `dns`. These
-records point to the legacy Web App throughout preview. Traffic cutover requires separate approval.
+The homelab AppHost owns the DNS zones and their delegation. The blog AppHost manages the App Service
+verification TXT records. The blog operator owns the four public routing records; preview deploys do not
+write them. See the [routing handoff](docs/container-app-migration.md#routing-handoff) before switching traffic.
 
 ## Public HTTPS health
 
 The **Public HTTPS Health** workflow defines daily TLS, certificate-lifetime, and HTTP checks for the public
-website domains. Its schedule is currently disabled in GitHub. Run the same checks locally on demand:
+website domains. Run the same checks locally on demand:
 
 ```bash
 dotnet aspire do check-public-https --environment preview --non-interactive
