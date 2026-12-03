@@ -28,6 +28,9 @@ targets.
 [The migration checklist](docs/container-app-migration.md) tracks temporary external permissions, identity
 handoff, registry compatibility, and the later DNS/certificate/traffic stages.
 
+Pushes to `main` [publish the blog to Static Web Apps](docs/configure-azure-deployment.md#publish-to-static-web-apps).
+The App Service push job keeps the rollback site current.
+
 Run the **Build and Deploy** workflow manually to deploy the preview Container App to the existing `blog` resource
 group in West US 3 with `dotnet aspire deploy --environment preview --non-interactive`. Routine deployment
 selects application resources; bootstrap modules and GitHub settings actions remain unselected. Publish exports

@@ -2,9 +2,10 @@
 
 Track temporary migration permissions and rollout gates here. The scoped deployment identity handoff,
 fresh main-only preview deployment, and retirement of the superseded application identity are complete.
-Public traffic remains on App Service. Preserve resource identities, records, values, TTLs, and the four public
-hostnames until their specific migration step is approved. Certificate execution, binding, DNS ownership/traffic,
-and legacy cleanup require separate rollout decisions. The public HTTPS schedule remains active.
+Public DNS now points all four blog hostnames to Static Web Apps. The App Service push job
+keeps the rollback site current; [issue #22](https://github.com/MattKotsenas/MattKotsenas/issues/22) tracks what to keep and
+when to retire it. Preserve resource identities, DNS delegation, and record TTLs until any further
+changes are approved.
 
 | Item | Current state | Removal or completion gate |
 | --- | --- | --- |
@@ -17,8 +18,8 @@ and legacy cleanup require separate rollout decisions. The public HTTPS schedule
 | Existing production DNS targets | Preview templates no longer declare the two apex A or two WWW CNAME records. The four App Service verification TXT record declarations are unchanged. | The blog operator updates the existing routing records only after separate cutover approval, preserving TTLs and retaining the original values for rollback. See [Routing handoff](#routing-handoff). |
 | [Certificate preparation](prepare-container-app-certificates.md) | Apex `managed-kotsenas-com-txt` issued with TXT validation at `@` while public traffic remained on App Service; existing HTTP certificate preserved | Establish certificate coverage and validation owners for the remaining names; initial issuance does not establish renewal eligibility |
 | Custom-domain bindings | AppHost defaults enable only `kotsenas.com` using the certificate identity shared with preparation; direct Container Apps HTTPS passed with a trusted certificate and the expected homepage. The other three bindings remain disabled | Approve and persist each remaining binding, then validate all four names against Container Apps before traffic changes; renewal and rollover need separate evidence |
-| Legacy production deployment job | `deploy-legacy-web-app-until-container-cutover` continues serving production | After validated Container Apps cutover and an agreed rollback window, explicitly approve removal of the legacy job, publish-profile secret, and obsolete App Service resources |
-| Public HTTPS schedule | Workflow remains active | Leave it active; fingerprint rollover requires separate verification |
+| App Service rollback deployment | `deploy-legacy-web-app-until-container-cutover` keeps App Service current | Close the rollback window and approve retirement separately. See [issue #22](https://github.com/MattKotsenas/MattKotsenas/issues/22). |
+| Public HTTPS schedule | Workflow is enabled | Verify scheduled runs pass with the existing 30-day threshold. Initial HTTPS success does not prove renewal timing. |
 
 ## Routing handoff
 
@@ -31,11 +32,11 @@ still reset live routing. Wait until those runs are no longer eligible for rerun
 or verify that their identity can no longer write the routing records. Do not
 redeploy an older preview template after cutover.
 
-[Publishing to the Static Web Apps candidate](configure-azure-deployment.md#publish-to-the-static-web-apps-candidate) does not
-change DNS. Approve the live switch separately, including the rollback values, the
-App Service rollback window, and the risk that Static Web Apps renewal may not serve
-a replacement certificate before the existing 30-day HTTPS guard trips. Do not change
-delegation, verification TXT records, or TTLs as part of the switch.
+[Publishing to Static Web Apps](configure-azure-deployment.md#publish-to-static-web-apps) does not
+change DNS. A rollback or later routing change requires separate approval. Preserve the
+delegation, validation TXT records, and TTLs. Static Web Apps may not serve a replacement
+certificate before the existing 30-day HTTPS guard trips; initial issuance does not
+establish renewal timing.
 
 ## Verification at each handoff
 

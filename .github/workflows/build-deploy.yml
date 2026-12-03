@@ -137,10 +137,14 @@ jobs:
   deploy-static-site-candidate:
     needs: [apphost, build]
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.destination == 'static-site-candidate'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && inputs.destination == 'static-site-candidate'))
     timeout-minutes: 15
     concurrency:
       group: deploy-static-site-candidate
+      queue: max
       cancel-in-progress: false
     permissions:
       contents: read
@@ -168,8 +172,16 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Publish candidate content with Aspire
+      - name: Publish to Static Web Apps with Aspire
         env:
           Azure__SubscriptionId: ${{ vars.AZURE_SUBSCRIPTION_ID }}
           StaticSiteCandidate__ArtifactDirectory: ${{ github.workspace }}/site
-        run: dotnet aspire do publish-static-site-candidate --environment preview --non-interactive
+        shell: bash
+        run: |
+          main_ref=$(git ls-remote --exit-code origin refs/heads/main)
+          read -r main_sha _ <<< "$main_ref"
+          if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
+            echo "::error::This run is not for the current main revision. Publish from main instead of rerunning it."
+            exit 1
+          fi
+          dotnet aspire do publish-static-site-candidate --environment preview --non-interactive
