@@ -126,13 +126,23 @@ requires inspection and explicit repair; automatic rollback is unavailable.
 Preserve the managed identity during recovery. Recreating it changes its principal while existing role-assignment
 names can remain, requiring explicit stale-assignment cleanup and another approved variable handoff.
 
-## Publish to the Static Web Apps candidate
+## Publish to Static Web Apps
 
-On `main`, run **Build and Deploy** with **Deployment destination** set to
-`static-site-candidate` after approval to publish. The default dispatch still deploys Container Apps.
-A candidate dispatch does not run that deployment or the App Service push job. It uses the three
-Azure repository variables from bootstrap. The existing deployment identity's Contributor grant
-on `blog` allows it to retrieve the candidate's deployment key; no new grant is needed.
+A push to `main` publishes to Static Web Apps after the Hugo build and AppHost checks pass.
+The App Service push job also runs to keep the rollback site up to date.
+
+To publish manually, run **Build and Deploy** from `main` and select `static-site-candidate`.
+This updates only Static Web Apps. If the App Service push job failed, recover that job
+separately and verify App Service has the expected content before relying on it for rollback.
+The default manual destination still deploys Container Apps.
+
+To recover from a failed Static Web Apps publish, inspect the live site first, then dispatch from
+current `main`. The job checks that its revision matches `main` before starting Aspire. Do not
+rerun older workflows that lack this check: they can publish an older artifact to the live site.
+
+Both Static Web Apps paths use the three Azure repository variables from bootstrap. The existing
+deployment identity's Contributor grant on `blog` lets it retrieve the site's deployment key;
+no new grant is needed.
 
 The workflow downloads its prebuilt Hugo artifact and runs
 `dotnet aspire do publish-static-site-candidate`. Aspire checks the existing Standard app in
@@ -143,9 +153,9 @@ generated routing rules preserve sibling `.html` redirects, though those redirec
 parameters.
 
 The target does not run an ARM deployment, change custom domains or DNS, or provision certificates.
-After upload, it verifies the homepage at the candidate's stable inbound address for the app's
+After upload, it verifies the homepage at the site's stable inbound address for the app's
 default hostname and all four custom names, using trusted HTTPS with at least 30 days of certificate
 validity. The checks do not rely on public routing. It also checks the generated historical redirects,
-root index query preservation, and 404 behavior. If the upload or verification fails, inspect the
-candidate before re-running; a failed check does not roll back an upload.
-Production routing and certificate renewal are separate rollout gates.
+root index query preservation, and 404 behavior. A failed verification does not roll back an
+upload. The separate public HTTPS workflow checks the live names through public DNS and retains
+the 30-day certificate threshold.
