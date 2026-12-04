@@ -10,27 +10,17 @@ var builder = DistributedApplication.CreateBuilder(args);
 builder.AddPublicHttpsHealthCheckPipeline(
     BlogDomains.PublicHostnames);
 
-var repositoryRoot = Path.GetFullPath(
-    Path.Combine(builder.AppHostDirectory, "..", ".."));
-var isRunMode = builder.ExecutionContext.IsRunMode;
-var useDevelopmentContainer =
-    isRunMode &&
-    !builder.Configuration.GetValue<bool>("Blog:UseProductionContainer");
-var configuredPort = isRunMode
-    ? builder.Configuration.GetValue<int>("Blog:HostPort")
-    : 0;
-var blog = builder
-    .AddDockerfile(
-        "blog",
-        repositoryRoot,
-        "build/Dockerfile",
-        stage: useDevelopmentContainer ? "dev" : "final")
-    .WithHttpEndpoint(
-        port: configuredPort is 0 ? null : configuredPort,
-        targetPort: useDevelopmentContainer ? 1313 : 8080,
-        name: "http")
-    .WithHttpHealthCheck("/", endpointName: "http")
-    .WithExternalHttpEndpoints();
+if (builder.ExecutionContext.IsRunMode)
+{
+    var repositoryRoot = Path.GetFullPath(Path.Combine(builder.AppHostDirectory, "..", ".."));
+    var configuredPort = builder.Configuration.GetValue<int>("Blog:HostPort");
+    builder.AddDockerfile("blog", repositoryRoot, "build/Dockerfile", stage: "dev")
+        .WithHttpEndpoint(port: configuredPort is 0 ? null : configuredPort, targetPort: 1313, name: "http")
+        .WithHttpHealthCheck("/", endpointName: "http")
+        .WithExternalHttpEndpoints()
+        .WithBindMount(repositoryRoot, "/src")
+        .WithArgs("server", "--bind", "0.0.0.0");
+}
 
 if (builder.ExecutionContext.IsPublishMode)
 {
@@ -38,9 +28,6 @@ if (builder.ExecutionContext.IsPublishMode)
     builder.Services.AddOptions<AzureDeploymentOptions>()
         .Bind(builder.Configuration.GetSection("Azure"));
     builder.Services.AddSingleton<IValidateOptions<AzureDeploymentOptions>, AzureDeploymentOptionsValidator>();
-
-    builder.AddAzureContainerAppEnvironment("container-apps")
-        .WithDashboard(false);
 
     var legacyResourceGroup = builder.AddParameter(
         "legacyWebResourceGroupName",
@@ -52,7 +39,6 @@ if (builder.ExecutionContext.IsPublishMode)
         () => builder.Configuration["Parameters:dnsResourceGroupName"] ?? "dns",
         publishValueAsDefault: true);
     builder.AddDeploymentBootstrap(dnsResourceGroup, legacyResourceGroup);
-    builder.AddCertificatePreparation(dnsResourceGroup);
     builder.AddStaticSiteCandidate();
     var rootZoneName = builder.AddParameter(
         "rootDnsZoneName",
@@ -101,69 +87,6 @@ if (builder.ExecutionContext.IsPublishMode)
             "blog-www-verification",
             "asuid.www")
         .WithRecord(verificationId);
-
-    var rootDomain = builder.AddParameter(
-        "rootCustomDomain",
-        BlogDomains.Root,
-        publishValueAsDefault: true);
-    var rootCertificateName = builder.AddParameter(
-        "rootCustomDomainCertificateName",
-        () => builder.Configuration["Parameters:rootCustomDomainCertificateName"] ?? BlogDomains.ManagedCertificateName(BlogDomains.Root),
-        publishValueAsDefault: true).AsOptional();
-    var rootWwwDomain = builder.AddParameter(
-        "rootWwwCustomDomain",
-        $"www.{BlogDomains.Root}",
-        publishValueAsDefault: true);
-    var rootWwwCertificateName = builder.AddParameter(
-        "rootWwwCustomDomainCertificateName",
-        () => builder.Configuration["Parameters:rootWwwCustomDomainCertificateName"] ?? string.Empty,
-        publishValueAsDefault: true).AsOptional();
-    var blogDomain = builder.AddParameter(
-        "blogCustomDomain",
-        BlogDomains.Blog,
-        publishValueAsDefault: true);
-    var blogCertificateName = builder.AddParameter(
-        "blogCustomDomainCertificateName",
-        () => builder.Configuration["Parameters:blogCustomDomainCertificateName"] ?? string.Empty,
-        publishValueAsDefault: true).AsOptional();
-    var blogWwwDomain = builder.AddParameter(
-        "blogWwwCustomDomain",
-        $"www.{BlogDomains.Blog}",
-        publishValueAsDefault: true);
-    var blogWwwCertificateName = builder.AddParameter(
-        "blogWwwCustomDomainCertificateName",
-        () => builder.Configuration["Parameters:blogWwwCustomDomainCertificateName"] ?? string.Empty,
-        publishValueAsDefault: true).AsOptional();
-
-    blog.PublishAsAzureContainerApp((_, containerApp) =>
-    {
-        containerApp.Template.Scale.MinReplicas = 1;
-        containerApp.Template.Scale.MaxReplicas = 1;
-
-        var container = containerApp.Template.Containers[0].Value!;
-        container.Resources.Cpu = 0.25;
-        container.Resources.Memory = "0.5Gi";
-
-        containerApp.ConfigureCustomDomain(
-            rootDomain,
-            rootCertificateName);
-        containerApp.ConfigureCustomDomain(
-            rootWwwDomain,
-            rootWwwCertificateName);
-        containerApp.ConfigureCustomDomain(
-            blogDomain,
-            blogCertificateName);
-        containerApp.ConfigureCustomDomain(
-            blogWwwDomain,
-            blogWwwCertificateName);
-    });
-}
-
-if (useDevelopmentContainer)
-{
-    blog
-        .WithBindMount(repositoryRoot, "/src")
-        .WithArgs("server", "--bind", "0.0.0.0");
 }
 
 #pragma warning disable ASPIREPIPELINES005

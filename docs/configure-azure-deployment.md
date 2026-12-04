@@ -1,10 +1,9 @@
 # Configure Azure deployment
 
 An authorized operator runs `dotnet aspire do bootstrap` to provision the GitHub deployment identity and
-configure this repository's Azure variables. The existing AppHost in `src/MattKotsenas.AppHost` defines both
-bootstrap, application, and certificate-preparation resources. Pipeline targets select which resources to provision.
-The [migration checklist](container-app-migration.md) records current rollout status. Certificate preparation
-has its own command and does not require rerunning bootstrap.
+configure this repository's Azure variables. The AppHost in `src/MattKotsenas.AppHost` keeps bootstrap
+separate from publication to the existing Static Web App. The [migration checklist](container-app-migration.md)
+records the temporary App Service rollback dependencies.
 
 ## Authority and prerequisites
 
@@ -23,7 +22,7 @@ The subscription must be explicit and the hosting resource group is fixed to `bl
 
 | Scope | Identity grants | Purpose |
 | --- | --- | --- |
-| `blog` resource group | Contributor; Role Based Access Control Administrator | Aspire manages the application, registry, runtime identities, and assignments |
+| `blog` resource group | Contributor; Role Based Access Control Administrator | Contributor lets the workflow retrieve the Static Web App's deployment key. The RBAC administrator grant remains from preview setup; review its removal separately. |
 | `dns` resource group | Template Spec Contributor | Temporary deployment authority for the existing DNS modules |
 | `kotsenas.com` and `matt.kotsenas.com` zones in `dns` | DNS Zone Contributor on each zone | Temporary record-update authority |
 | `mattkotsenas` Web App in `Default-Web-WestUS` | Reader on the exact site | Temporary legacy verification ID lookup |
@@ -67,21 +66,13 @@ the authority boundary. Retiring superseded subscription-wide grants requires a 
 ## Publish and deploy
 
 Preserve local work before generating artifacts. Review the generated diff before rerunning checks or deploying.
-Publish exports the full application, bootstrap, and certificate-preparation model to one `generated/azure` tree:
+Publish exports the bootstrap, Static Web Apps reference, and App Service verification templates to `generated/azure`:
 
 ```bash
 dotnet aspire publish --output-path generated/azure --environment preview --non-interactive
 ```
 
-Run the appropriate native target for the intended operation. Routine application deployment uses:
-
-```bash
-dotnet aspire deploy --environment preview --non-interactive
-```
-
-Routine deployment provisions application resources and leaves bootstrap, certificate preparation, and GitHub
-settings actions unselected. CI uses this deploy command for the preview workflow. See
-[certificate preparation](prepare-container-app-certificates.md) for its separate approval and command.
+Routine blog publication does not provision Azure resources. See [Publish to Static Web Apps](#publish-to-static-web-apps).
 
 CI checks generated output through `WithOutputDiffing` and the `publish-and-diff` target:
 
@@ -97,18 +88,13 @@ the check.
 
 1. Review the generated templates and inventory the existing deployment identity, direct/inherited grants,
    repository variables, and OIDC configuration. Retain recovery access through validation.
-2. The read-only Azure inventory shows the existing registry uses `LegacyRegistryPermissions`, compatible
-   with Contributor-based deployment push. The runtime has a separate identity with `AcrPull` already configured.
-   Preserve native runtime pull and the existing registry.
-3. Obtain approval for the identity handoff, then run bootstrap. It replaces the three GitHub Azure variables.
+2. Obtain approval for the identity handoff, then run bootstrap. It replaces the three GitHub Azure variables.
    Existing access remains in place. Enabling immutable subjects affects other workflows using this repository's
    OIDC configuration; verify their trust configuration before proceeding.
-4. Review and commit regenerated artifacts, then approve and run a fresh main-only OIDC preview deployment
-   using the new identity. Confirm provisioning, image push/runtime pull, DNS-module updates, and legacy
-   lookups. Confirm public records still point to App Service.
-5. After successful validation, obtain separate approval to remove superseded subscription-wide grants,
-   the old identity, obsolete custom push assignments, and `AZURE_DEPLOYMENT_PRINCIPAL_ID`. Inventory grants
-   at their actual scopes. Incremental deployment preserves grants omitted from templates.
+3. Review and commit regenerated artifacts, then verify a main-only Static Web Apps publication with the
+   new identity. Confirm the live site serves the new artifact and the four public DNS records remain unchanged.
+4. After validation, obtain separate approval to remove the superseded identity and its unused grants.
+   Inventory grants at their actual scopes. Incremental deployment preserves grants omitted from templates.
 
 These steps describe an identity replacement, not outstanding migration tasks. Running them requires separate
 approval. Follow the [migration checklist](container-app-migration.md) for current completion and removal gates.
@@ -134,7 +120,7 @@ The App Service push job also runs to keep the rollback site up to date.
 To publish manually, run **Build and Deploy** from `main` and select `static-site-candidate`.
 This updates only Static Web Apps. If the App Service push job failed, recover that job
 separately and verify App Service has the expected content before relying on it for rollback.
-The default manual destination still deploys Container Apps.
+The default manual choice, `none`, does not deploy.
 
 To recover from a failed Static Web Apps publish, inspect the live site first, then dispatch from
 current `main`. The job checks that its revision matches `main` before starting Aspire. Do not

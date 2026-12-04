@@ -218,26 +218,6 @@ public sealed class BootstrapTests
         Assert.Same(legacyParameter, legacyReference.Parameters["legacyWebResourceGroupName"]);
     }
 
-    [Fact]
-    public async Task ApplicationRegistryUsesNativeRuntimePullAssignments()
-    {
-        var token = TestContext.Current.CancellationToken;
-        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.MattKotsenas_AppHost>(["--operation", "publish"], token);
-        builder.Services.Configure<PipelineOptions>(options => options.Step = WellKnownPipelineSteps.BeforeStart);
-        await using var app = await builder.BuildAsync(token);
-        await app.StartAsync(token);
-        var model = app.Services.GetRequiredService<DistributedApplicationModel>();
-        var registry = Assert.IsAssignableFrom<AzureBicepResource>(Assert.Single(model.Resources, resource => resource.Name == "container-apps-acr"));
-        var template = registry.GetBicepTemplateString();
-        Assert.Contains("Microsoft.ContainerRegistry/registries", template);
-        Assert.DoesNotContain("userPrincipalId", template);
-        Assert.DoesNotContain("8311e382-0749-4cb8-b61a-304f252e45ec", template);
-        Assert.DoesNotContain(model.Resources, resource => resource.Name == "DeploymentPrincipalId");
-        var hosting = Assert.IsAssignableFrom<AzureBicepResource>(Assert.Single(model.Resources, resource => resource.Name == "container-apps"));
-        Assert.Contains("'7f951dda-4ed3-4680-a7ca-43fe172d538d'", hosting.GetBicepTemplateString());
-        Assert.Contains("principalId: container_apps_mi.properties.principalId", hosting.GetBicepTemplateString());
-    }
-
     private static JsonObject Credential() => new()
     {
         ["name"] = BootstrapPreflight.CredentialName,

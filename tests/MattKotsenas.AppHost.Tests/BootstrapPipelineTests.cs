@@ -14,7 +14,7 @@ public sealed class BootstrapPipelineTests
         ["deployment-bootstrap", "migration-dns-permissions", "migration-legacy-reader"];
 
     [Fact]
-    public async Task ExistingAppHostContainsNativeBootstrapAlongsideApplication()
+    public async Task PublishModelContainsNativeBootstrapWithoutLocalContainer()
     {
         var token = TestContext.Current.CancellationToken;
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.MattKotsenas_AppHost>(["--operation", "publish"], token);
@@ -22,7 +22,7 @@ public sealed class BootstrapPipelineTests
         await using var app = await builder.BuildAsync(token);
         await app.StartAsync(token);
         var model = app.Services.GetRequiredService<DistributedApplicationModel>();
-        Assert.Contains(model.Resources, resource => resource.Name == "blog");
+        Assert.DoesNotContain(model.Resources, resource => resource.Name == "blog");
         Assert.IsAssignableFrom<AzureBicepResource>(Assert.Single(model.Resources, resource => resource.Name == "deployment-bootstrap"));
     }
 
@@ -30,7 +30,7 @@ public sealed class BootstrapPipelineTests
     public async Task RunModeDoesNotRegisterBootstrapOrAzureInfrastructure()
     {
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.MattKotsenas_AppHost>(
-            ["Blog:HostPort=0", "Blog:UseProductionContainer=false"], TestContext.Current.CancellationToken);
+            ["Blog:HostPort=0"], TestContext.Current.CancellationToken);
         await using var app = await builder.BuildAsync(TestContext.Current.CancellationToken);
         var model = app.Services.GetRequiredService<DistributedApplicationModel>();
         Assert.Contains(model.Resources, resource => resource.Name == "blog");
@@ -58,16 +58,16 @@ public sealed class BootstrapPipelineTests
     }
 
     [Fact]
-    public async Task NormalDeployExcludesBootstrapAndSkipsItsPreflight()
+    public async Task NormalDeployDoesNotBuildOrProvisionContainerApps()
     {
         await using var app = await PreparePublishAppAsync();
         var steps = await CaptureSelectedAsync(app, WellKnownPipelineSteps.Deploy, runPreflight: true);
         Assert.Contains(steps, step => step.Name == "bootstrap-preflight");
-        Assert.Contains(steps, step => step.Resource?.Name == "blog" && step.Tags.Contains(WellKnownPipelineTags.BuildCompute));
-        Assert.Contains(steps, step => step.Resource?.Name == "blog" && step.Tags.Contains(WellKnownPipelineTags.PushContainerImage));
-        Assert.Contains(steps, step => step.Name == "provision-blog-containerapp");
         Assert.Contains(steps, step => step.Resource?.Name == "root-zone" && step.Tags.Contains(WellKnownPipelineTags.ProvisionInfrastructure));
-        Assert.Contains(steps, step => step.Resource?.Name == "container-apps" && step.Tags.Contains(WellKnownPipelineTags.ProvisionInfrastructure));
+        Assert.DoesNotContain(steps, step =>
+            step.Resource?.Name is "blog" or "container-apps" or "container-apps-acr" ||
+            step.Tags.Any(tag => tag is WellKnownPipelineTags.BuildCompute or
+                WellKnownPipelineTags.PushContainerImage or WellKnownPipelineTags.DeployCompute));
         Assert.DoesNotContain(steps, step => step.Name == "bootstrap" || BootstrapResources.Contains(step.Resource?.Name));
     }
 
