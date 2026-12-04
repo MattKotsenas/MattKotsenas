@@ -14,7 +14,6 @@ public sealed class StaticSiteCandidatePipelineTests
     [InlineData("deploy", false)]
     [InlineData("publish", false)]
     [InlineData("bootstrap", false)]
-    [InlineData("prepare-certificates", false)]
     [InlineData("check-public-https", false)]
     public async Task CandidatePublicationIsExplicitAndDoesNotSelectInfrastructure(string target, bool publishingCandidate)
     {

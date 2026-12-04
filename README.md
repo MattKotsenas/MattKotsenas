@@ -18,29 +18,19 @@ dotnet aspire start
 # Open http://localhost:1313
 ```
 
-## Container App preview deployment
+## Azure deployment
 
-An authorized operator runs the [native Aspire bootstrap](docs/configure-azure-deployment.md) to create a
-main-only GitHub OIDC identity. Aspire owns the blog application and its role assignments inside the `blog`
-resource group. The existing AppHost defines the operator-only `bootstrap` target and routine native deployment
-targets.
-
-[The migration checklist](docs/container-app-migration.md) tracks temporary external permissions, identity
-handoff, registry compatibility, and the later DNS/certificate/traffic stages.
-
-Pushes to `main` [publish the blog to Static Web Apps](docs/configure-azure-deployment.md#publish-to-static-web-apps).
+Pushes to `main` [publish the blog to Static Web Apps through Aspire](docs/configure-azure-deployment.md#publish-to-static-web-apps).
 The App Service push job keeps the rollback site current.
 
-Run the **Build and Deploy** workflow manually to deploy the preview Container App to the existing `blog` resource
-group in West US 3 with `dotnet aspire deploy --environment preview --non-interactive`. Routine deployment
-selects application resources; bootstrap modules and GitHub settings actions remain unselected. Publish exports
-the full model to `generated/azure`; CI checks that output with `publish-and-diff`.
+The AppHost also defines [operator-only bootstrap](docs/configure-azure-deployment.md#run-bootstrap) for the main-only
+GitHub OIDC identity. CI checks the generated Azure templates with `publish-and-diff`.
 
 ## Azure DNS
 
 The homelab AppHost owns the DNS zones and their delegation. The blog AppHost manages the App Service
-verification TXT records. The blog operator owns the four public routing records; preview deploys do not
-write them. See the [routing handoff](docs/container-app-migration.md#routing-handoff) before switching traffic.
+verification TXT records. The blog operator owns the four public routing records; publication does not
+write them. See the [routing handoff](docs/container-app-migration.md#routing-handoff) before changing traffic.
 
 ## Public HTTPS health
 

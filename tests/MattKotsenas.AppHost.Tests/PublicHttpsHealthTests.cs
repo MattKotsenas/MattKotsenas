@@ -14,7 +14,6 @@ public sealed class PublicHttpsHealthTests
             .CreateAsync<Projects.MattKotsenas_AppHost>(
                 [
                     "Blog:HostPort=0",
-                    "Blog:UseProductionContainer=false",
                 ],
                 cancellationToken);
         await using var app = await appHost.BuildAsync(
