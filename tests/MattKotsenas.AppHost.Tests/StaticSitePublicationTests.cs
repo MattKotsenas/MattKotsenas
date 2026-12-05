@@ -5,17 +5,17 @@ using System.Text.Json.Nodes;
 
 namespace MattKotsenas.AppHost.Tests;
 
-public sealed class StaticSiteCandidatePublicationTests
+public sealed class StaticSitePublicationTests
 {
-    private const string ResourceId = "/subscriptions/269c9734-b273-4b64-ae6c-4e8877fb5f52/resourceGroups/blog/providers/Microsoft.Web/staticSites/" + StaticSiteCandidateExtensions.SiteName;
+    private const string ResourceId = "/subscriptions/269c9734-b273-4b64-ae6c-4e8877fb5f52/resourceGroups/blog/providers/Microsoft.Web/staticSites/" + StaticSiteExtensions.SiteName;
     private static readonly string[] Names = BlogDomains.PublicHostnames.ToArray();
 
     [Theory]
     [InlineData("Custom")]
     [InlineData("SwaCli")]
-    public void AcceptsExistingCandidateBeforeAndAfterAnUpload(string provider)
+    public void AcceptsExistingSiteBeforeAndAfterAnUpload(string provider)
     {
-        var (site, domains) = Candidate();
+        var (site, domains) = ProductionSite();
         site["properties"]!["provider"] = provider;
         Assert.Equal(IPAddress.Parse("20.64.189.4"), Verify(site, domains));
     }
@@ -29,9 +29,9 @@ public sealed class StaticSiteCandidatePublicationTests
     [InlineData("binding-adding")]
     [InlineData("extra-binding")]
     [InlineData("paged-list")]
-    public void RejectsUnexpectedCandidateState(string drift)
+    public void RejectsUnexpectedSiteState(string drift)
     {
-        var (site, domains) = Candidate();
+        var (site, domains) = ProductionSite();
         Assert.Equal(IPAddress.Parse("20.64.189.4"), Verify(site, domains));
         switch (drift)
         {
@@ -75,12 +75,12 @@ public sealed class StaticSiteCandidatePublicationTests
 
             if (brokenPath is null)
             {
-                await StaticSiteCandidatePublication.VerifyHistoricalUrlsAsync(client, staged.FullName, ct);
+                await StaticSitePublication.VerifyHistoricalUrlsAsync(client, staged.FullName, ct);
             }
             else
             {
                 await Assert.ThrowsAsync<HttpRequestException>(() =>
-                    StaticSiteCandidatePublication.VerifyHistoricalUrlsAsync(client, staged.FullName, ct));
+                    StaticSitePublication.VerifyHistoricalUrlsAsync(client, staged.FullName, ct));
             }
         }
         finally
@@ -114,7 +114,7 @@ public sealed class StaticSiteCandidatePublicationTests
             File.SetUnixFileMode(client, UnixFileMode.UserRead | UnixFileMode.UserExecute);
 
             Assert.False(File.Exists(started));
-            var upload = StaticSiteCandidatePublication.UploadAsync(client, temp.FullName, temp.FullName, "test-key", cancel.Token);
+            var upload = StaticSitePublication.UploadAsync(client, temp.FullName, temp.FullName, "test-key", cancel.Token);
             using var startup = CancellationTokenSource.CreateLinkedTokenSource(token);
             startup.CancelAfter(TimeSpan.FromSeconds(5));
             while (!File.Exists(started) && !upload.IsCompleted)
@@ -137,18 +137,18 @@ public sealed class StaticSiteCandidatePublicationTests
     }
 
     private static IPAddress Verify(JsonObject site, JsonObject domains) =>
-        StaticSiteCandidatePublication.VerifyCandidate(
+        StaticSitePublication.VerifySite(
             System.Text.Json.JsonSerializer.SerializeToElement(site),
             System.Text.Json.JsonSerializer.SerializeToElement(domains), ResourceId);
 
-    private static (JsonObject Site, JsonObject Domains) Candidate() =>
+    private static (JsonObject Site, JsonObject Domains) ProductionSite() =>
         (new JsonObject
         {
             ["id"] = ResourceId,
             ["sku"] = new JsonObject { ["name"] = "Standard" },
             ["properties"] = new JsonObject
             {
-                ["defaultHostname"] = StaticSiteCandidateExtensions.DefaultHostname,
+                ["defaultHostname"] = StaticSiteExtensions.DefaultHostname,
                 ["publicNetworkAccess"] = "Enabled",
                 ["allowConfigFileUpdates"] = true,
                 ["provider"] = "SwaCli",

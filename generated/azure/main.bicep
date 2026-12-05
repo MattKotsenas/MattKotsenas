@@ -6,8 +6,6 @@ param location string
 
 param principalId string
 
-param dnsResourceGroupName string = 'dns'
-
 resource rg 'Microsoft.Resources/resourceGroups@2023-07-01' = {
   name: resourceGroupName
   location: location
@@ -21,17 +19,8 @@ module deployment_bootstrap 'deployment-bootstrap/deployment-bootstrap.bicep' = 
   }
 }
 
-module migration_dns_permissions 'migration-dns-permissions/migration-dns-permissions.bicep' = {
-  name: 'migration-dns-permissions'
-  scope: resourceGroup(dnsResourceGroupName)
-  params: {
-    location: location
-    deployment_bootstrap_outputs_principalid: deployment_bootstrap.outputs.principalId
-  }
-}
-
-module static_site_candidate 'static-site-candidate/static-site-candidate.bicep' = {
-  name: 'static-site-candidate'
+module static_site 'static-site/static-site.bicep' = {
+  name: 'static-site'
   scope: rg
   params: {
     location: location

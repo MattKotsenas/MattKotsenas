@@ -15,8 +15,7 @@ namespace MattKotsenas.AppHost;
 internal static class DeploymentBootstrapExtensions
 {
     internal static IDistributedApplicationBuilder AddDeploymentBootstrap(
-        this IDistributedApplicationBuilder builder,
-        IResourceBuilder<ParameterResource> dnsGroup)
+        this IDistributedApplicationBuilder builder)
     {
         string? verifiedTenantId = null;
 
@@ -36,24 +35,19 @@ internal static class DeploymentBootstrapExtensions
                 Audiences = [BootstrapPreflight.Audience],
                 Subject = BootstrapPreflight.Subject,
             });
-            foreach (var role in new[] { ArmBuiltInRole.Contributor, ArmBuiltInRole.RoleBasedAccessControlAdministrator })
+            var contributor = ArmBuiltInRole.Contributor;
+            infrastructure.Add(new RoleAssignment(ArmBuiltInRole.GetBuiltInRoleName(contributor))
             {
-                infrastructure.Add(new RoleAssignment(ArmBuiltInRole.GetBuiltInRoleName(role))
-                {
-                    Name = BicepFunction.CreateGuid(BicepFunction.GetResourceGroup().Id, identity.Id, role.ToString()),
-                    PrincipalId = identity.PrincipalId,
-                    PrincipalType = RoleManagementPrincipalType.ServicePrincipal,
-                    RoleDefinitionId = BicepFunction.GetSubscriptionResourceId("Microsoft.Authorization/roleDefinitions", role.ToString()),
-                });
-            }
+                Name = BicepFunction.CreateGuid(BicepFunction.GetResourceGroup().Id, identity.Id, contributor.ToString()),
+                PrincipalId = identity.PrincipalId,
+                PrincipalType = RoleManagementPrincipalType.ServicePrincipal,
+                RoleDefinitionId = BicepFunction.GetSubscriptionResourceId("Microsoft.Authorization/roleDefinitions", contributor.ToString()),
+            });
             infrastructure.Add(new ProvisioningOutput("clientId", typeof(string)) { Value = identity.ClientId });
             infrastructure.Add(new ProvisioningOutput("principalId", typeof(string)) { Value = identity.PrincipalId });
             infrastructure.Add(new ProvisioningOutput("tenantId", typeof(string)) { Value = identity.TenantId });
             infrastructure.Add(new ProvisioningOutput("subscriptionId", typeof(string)) { Value = BicepFunction.GetSubscription().SubscriptionId });
         });
-
-        var dnsPermissions = builder.AddMigrationPermissions(bootstrap.GetOutput("principalId"), dnsGroup);
-        AzureBicepResource[] bootstrapResources = [bootstrap.Resource, dnsPermissions];
 
         builder.Pipeline.AddStep(
             "bootstrap-preflight",
@@ -61,14 +55,14 @@ internal static class DeploymentBootstrapExtensions
             {
                 var provisionsBootstrap = context.PipelineContext.SelectedSteps.Any(step =>
                     step.Tags.Contains(WellKnownPipelineTags.ProvisionInfrastructure) &&
-                    bootstrapResources.Any(resource => ReferenceEquals(resource, step.Resource)));
+                    ReferenceEquals(bootstrap.Resource, step.Resource));
                 if (!provisionsBootstrap)
                 {
                     return;
                 }
 
                 var options = context.Services.GetRequiredService<IOptions<AzureDeploymentOptions>>();
-                verifiedTenantId = await BootstrapPreflight.VerifyAsync(options, [dnsGroup.Resource], context.CancellationToken);
+                verifiedTenantId = await BootstrapPreflight.VerifyAsync(options, context.CancellationToken);
                 context.Summary.Add("Bootstrap target", $"{options.Value.SubscriptionId}/{options.Value.ResourceGroup}");
                 context.Summary.Add("GitHub subject", BootstrapPreflight.Subject);
             },
@@ -91,12 +85,9 @@ internal static class DeploymentBootstrapExtensions
         bootstrap.WithPipelineConfiguration(context =>
         {
             var target = context.Steps.Single(step => step.Name == "bootstrap");
-            foreach (var resource in bootstrapResources)
-            {
-                var provision = context.GetSteps(resource, WellKnownPipelineTags.ProvisionInfrastructure).Single();
-                provision.RequiredBySteps.Remove(AzureEnvironmentResource.ProvisionInfrastructureStepName);
-                target.DependsOn(provision);
-            }
+            var provision = context.GetSteps(bootstrap.Resource, WellKnownPipelineTags.ProvisionInfrastructure).Single();
+            provision.RequiredBySteps.Remove(AzureEnvironmentResource.ProvisionInfrastructureStepName);
+            target.DependsOn(provision);
         });
 
         return builder;

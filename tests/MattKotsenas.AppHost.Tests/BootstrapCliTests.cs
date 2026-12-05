@@ -1,5 +1,3 @@
-using Aspire.Hosting.ApplicationModel;
-using CliWrap.Exceptions;
 using MattKotsenas.AppHost;
 using Microsoft.Extensions.Options;
 
@@ -15,32 +13,14 @@ public sealed class BootstrapCliTests
     private const string Tenant = "22222222-2222-2222-2222-222222222222";
 
     [Fact]
-    public async Task MissingExternalGroupStopsBootstrapBeforeHostingOrIdentityProvisioning()
+    public async Task BootstrapAllowsNewHostingGroupWithoutRequiringAnExternalGroup()
     {
-        using var cli = new FakeCli("missing");
+        using var cli = new FakeCli();
         Assert.Empty(cli.Trace);
-        var error = await Assert.ThrowsAsync<CommandExecutionException>(() => BootstrapPreflight.VerifyAsync(
-            TargetOptions(), [new ParameterResource("dns", _ => "missing")],
-            TestContext.Current.CancellationToken));
-        Assert.Equal(44, error.ExitCode);
-        Assert.Contains("group show --name missing --subscription " + Subscription, cli.Trace);
-        Assert.DoesNotContain("group exists", cli.Trace);
-        Assert.DoesNotContain("identity", cli.Trace);
-    }
-
-    [Theory]
-    [InlineData("dns")]
-    [InlineData("dns-override")]
-    public async Task BootstrapChecksResolvedExternalGroupsAndAllowsNewHostingGroup(string dns)
-    {
-        using var cli = new FakeCli("missing");
-        Assert.Empty(cli.Trace);
-        var tenant = await BootstrapPreflight.VerifyAsync(
-            TargetOptions(), [new ParameterResource("dns", _ => dns)],
-            TestContext.Current.CancellationToken);
+        var tenant = await BootstrapPreflight.VerifyAsync(TargetOptions(), TestContext.Current.CancellationToken);
         Assert.Equal(Tenant, tenant);
-        Assert.Contains($"group show --name {dns} --subscription {Subscription}", cli.Trace);
         Assert.Contains("group exists --name blog", cli.Trace);
+        Assert.DoesNotContain("group show", cli.Trace);
         Assert.DoesNotContain("identity", cli.Trace);
     }
 
@@ -58,7 +38,7 @@ public sealed class BootstrapCliTests
         private readonly string tracePath;
         internal string Trace => File.ReadAllText(tracePath);
 
-        internal FakeCli(string missingGroup)
+        internal FakeCli()
         {
             Directory.CreateDirectory(directory);
             tracePath = Path.Combine(directory, "trace");
@@ -69,7 +49,6 @@ public sealed class BootstrapCliTests
                 printf '%s\n' "$*" >> {{trace}}
                 case "$1 $2" in
                   'account show') printf '%s\n' '{"id":"{{Subscription}}","tenantId":"{{Tenant}}"}' ;;
-                  'group show') if [ "$4" = '{{missingGroup}}' ]; then exit 44; fi ;;
                   'group exists') printf '%s\n' false ;;
                   *) exit 95 ;;
                 esac

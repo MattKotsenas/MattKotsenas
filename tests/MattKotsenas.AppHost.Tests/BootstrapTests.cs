@@ -96,7 +96,7 @@ public sealed class BootstrapTests
         builder.Configuration["Azure:ResourceGroup"] = group;
         await using var app = await builder.BuildAsync(token);
         var options = app.Services.GetRequiredService<IOptions<AzureDeploymentOptions>>();
-        var error = await Assert.ThrowsAsync<OptionsValidationException>(() => BootstrapPreflight.VerifyAsync(options, [], token));
+        var error = await Assert.ThrowsAsync<OptionsValidationException>(() => BootstrapPreflight.VerifyAsync(options, token));
         Assert.StartsWith(expectedKey, Assert.Single(error.Failures), StringComparison.Ordinal);
     }
 
@@ -149,7 +149,7 @@ public sealed class BootstrapTests
     }
 
     [Fact]
-    public async Task NativeBootstrapDeclaresMainOnlyIdentityWithoutLegacySiteAccess()
+    public async Task NativeBootstrapDeclaresMainOnlyIdentityWithOneGroupScopedContributorGrant()
     {
         var token = TestContext.Current.CancellationToken;
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.MattKotsenas_AppHost>(["--operation", "publish"], token);
@@ -163,18 +163,15 @@ public sealed class BootstrapTests
         Assert.Contains("issuer: 'https://token.actions.githubusercontent.com'", template);
         Assert.Contains($"subject: '{BootstrapPreflight.Subject}'", template);
         Assert.Contains("'b24988ac-6180-42a0-ab88-20f7382dd24c'", template);
-        Assert.Contains("'f58310d9-a9f6-439a-9e8d-f62e7b41a168'", template);
+        Assert.Single(template.Split('\n'), line => line.Contains("'Microsoft.Authorization/roleAssignments@", StringComparison.Ordinal));
         Assert.DoesNotContain("scope:", template);
         Assert.DoesNotContain("Microsoft.Graph", template);
         foreach (var name in new[] { "clientId", "principalId", "tenantId", "subscriptionId" })
         {
             Assert.Contains($"output {name} string", template);
         }
-        var dns = Assert.IsAssignableFrom<AzureBicepResource>(Assert.Single(model.Resources, resource => resource.Name == "migration-dns-permissions"));
-        Assert.NotNull(dns.Scope);
-        Assert.Contains("scope: rootZone", dns.GetBicepTemplateString());
-        Assert.Contains("scope: blogZone", dns.GetBicepTemplateString());
-        Assert.DoesNotContain(model.Resources.OfType<AzureBicepResource>(), resource => resource.GetBicepTemplateString().Contains("acdd72a7-3385-48ef-bd42-f606fba81ae7", StringComparison.Ordinal));
+        Assert.DoesNotContain(model.Resources.OfType<AzureBicepResource>(), resource => resource != bootstrap &&
+            resource.GetBicepTemplateString().Contains("Microsoft.Authorization/roleAssignments@", StringComparison.Ordinal));
     }
 
     private static JsonObject Credential() => new()

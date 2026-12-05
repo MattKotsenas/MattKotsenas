@@ -13,6 +13,7 @@ on:
         default: none
         options:
           - none
+          - static-site
           - static-site-candidate
 
 permissions:
@@ -81,15 +82,16 @@ jobs:
           name: site
           path: public/
 
-  deploy-static-site-candidate:
+  deploy-static-site:
     needs: [apphost, build]
     runs-on: ubuntu-latest
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' ||
-       (github.event_name == 'workflow_dispatch' && inputs.destination == 'static-site-candidate'))
+       (github.event_name == 'workflow_dispatch' && (inputs.destination == 'static-site' || inputs.destination == 'static-site-candidate')))
     timeout-minutes: 15
     concurrency:
+      # Match older workflow revisions so their uploads share this queue.
       group: deploy-static-site-candidate
       queue: max
       cancel-in-progress: false
@@ -122,7 +124,7 @@ jobs:
       - name: Publish to Static Web Apps with Aspire
         env:
           Azure__SubscriptionId: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-          StaticSiteCandidate__ArtifactDirectory: ${{ github.workspace }}/site
+          StaticSite__ArtifactDirectory: ${{ github.workspace }}/site
         shell: bash
         run: |
           main_ref=$(git ls-remote --exit-code origin refs/heads/main)
@@ -131,4 +133,4 @@ jobs:
             echo "::error::This run is not for the current main revision. Publish from main instead of rerunning it."
             exit 1
           fi
-          dotnet aspire do publish-static-site-candidate --environment preview --non-interactive
+          dotnet aspire do publish-static-site --environment preview --non-interactive
