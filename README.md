@@ -21,16 +21,15 @@ dotnet aspire start
 ## Azure deployment
 
 Pushes to `main` [publish the blog to Static Web Apps through Aspire](docs/configure-azure-deployment.md#publish-to-static-web-apps).
-The App Service push job keeps the rollback site current.
+The [retirement checklist](docs/container-app-migration.md#app-service-retirement) tracks the old App Service host, which no longer receives updates.
 
 The AppHost also defines [operator-only bootstrap](docs/configure-azure-deployment.md#run-bootstrap) for the main-only
 GitHub OIDC identity. CI checks the generated Azure templates with `publish-and-diff`.
 
 ## Azure DNS
 
-The homelab AppHost owns the DNS zones and their delegation. The blog AppHost manages the App Service
-verification TXT records. The blog operator owns the four public routing records; publication does not
-write them. See the [routing handoff](docs/container-app-migration.md#routing-handoff) before changing traffic.
+The homelab AppHost owns the DNS zones and their delegation. The blog operator owns the four public
+routing records; publication does not write them. See the [routing handoff](docs/container-app-migration.md#routing-handoff) before changing traffic.
 
 ## Public HTTPS health
 

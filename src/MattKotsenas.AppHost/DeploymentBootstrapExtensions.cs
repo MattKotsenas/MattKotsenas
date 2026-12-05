@@ -16,8 +16,7 @@ internal static class DeploymentBootstrapExtensions
 {
     internal static IDistributedApplicationBuilder AddDeploymentBootstrap(
         this IDistributedApplicationBuilder builder,
-        IResourceBuilder<ParameterResource> dnsGroup,
-        IResourceBuilder<ParameterResource> legacyGroup)
+        IResourceBuilder<ParameterResource> dnsGroup)
     {
         string? verifiedTenantId = null;
 
@@ -53,8 +52,8 @@ internal static class DeploymentBootstrapExtensions
             infrastructure.Add(new ProvisioningOutput("subscriptionId", typeof(string)) { Value = BicepFunction.GetSubscription().SubscriptionId });
         });
 
-        var migrationResources = builder.AddMigrationPermissions(bootstrap.GetOutput("principalId"), dnsGroup, legacyGroup);
-        AzureBicepResource[] bootstrapResources = [bootstrap.Resource, .. migrationResources];
+        var dnsPermissions = builder.AddMigrationPermissions(bootstrap.GetOutput("principalId"), dnsGroup);
+        AzureBicepResource[] bootstrapResources = [bootstrap.Resource, dnsPermissions];
 
         builder.Pipeline.AddStep(
             "bootstrap-preflight",
@@ -69,7 +68,7 @@ internal static class DeploymentBootstrapExtensions
                 }
 
                 var options = context.Services.GetRequiredService<IOptions<AzureDeploymentOptions>>();
-                verifiedTenantId = await BootstrapPreflight.VerifyAsync(options, [dnsGroup.Resource, legacyGroup.Resource], context.CancellationToken);
+                verifiedTenantId = await BootstrapPreflight.VerifyAsync(options, [dnsGroup.Resource], context.CancellationToken);
                 context.Summary.Add("Bootstrap target", $"{options.Value.SubscriptionId}/{options.Value.ResourceGroup}");
                 context.Summary.Add("GitHub subject", BootstrapPreflight.Subject);
             },

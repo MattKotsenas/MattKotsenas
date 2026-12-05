@@ -3,7 +3,7 @@
 An authorized operator runs `dotnet aspire do bootstrap` to provision the GitHub deployment identity and
 configure this repository's Azure variables. The AppHost in `src/MattKotsenas.AppHost` keeps bootstrap
 separate from publication to the existing Static Web App. The [migration checklist](container-app-migration.md)
-records the temporary App Service rollback dependencies.
+explains the separate live App Service teardown.
 
 ## Authority and prerequisites
 
@@ -18,14 +18,13 @@ repository variables. The user-assigned managed identity uses ARM provisioning; 
 consent is unnecessary.
 
 The subscription must be explicit and the hosting resource group is fixed to `blog`. Bootstrap can create
-`blog`. The external `dns` and `Default-Web-WestUS` groups and their referenced zones/site must already exist.
+`blog`. The external `dns` resource group and both zones must already exist.
 
 | Scope | Identity grants | Purpose |
 | --- | --- | --- |
 | `blog` resource group | Contributor; Role Based Access Control Administrator | Contributor lets the workflow retrieve the Static Web App's deployment key. The RBAC administrator grant remains from preview setup; review its removal separately. |
-| `dns` resource group | Template Spec Contributor | Temporary deployment authority for the existing DNS modules |
-| `kotsenas.com` and `matt.kotsenas.com` zones in `dns` | DNS Zone Contributor on each zone | Temporary record-update authority |
-| `mattkotsenas` Web App in `Default-Web-WestUS` | Reader on the exact site | Temporary legacy verification ID lookup |
+| `dns` resource group | Template Spec Contributor | Grant retained from the migration; not used by publication |
+| `kotsenas.com` and `matt.kotsenas.com` zones in `dns` | DNS Zone Contributor on each zone | Grants retained from the migration; not used by publication |
 
 The `blog` roles grant application-level authority. External grants are isolated in `MigrationPermissions.cs`;
 see their [removal gates](container-app-migration.md).
@@ -66,7 +65,7 @@ the authority boundary. Retiring superseded subscription-wide grants requires a 
 ## Publish and deploy
 
 Preserve local work before generating artifacts. Review the generated diff before rerunning checks or deploying.
-Publish exports the bootstrap, Static Web Apps reference, and App Service verification templates to `generated/azure`:
+Publish exports bootstrap and the existing Static Web Apps reference to `generated/azure`:
 
 ```bash
 dotnet aspire publish --output-path generated/azure --environment preview --non-interactive
@@ -115,11 +114,8 @@ names can remain, requiring explicit stale-assignment cleanup and another approv
 ## Publish to Static Web Apps
 
 A push to `main` publishes to Static Web Apps after the Hugo build and AppHost checks pass.
-The App Service push job also runs to keep the rollback site up to date.
 
 To publish manually, run **Build and Deploy** from `main` and select `static-site-candidate`.
-This updates only Static Web Apps. If the App Service push job failed, recover that job
-separately and verify App Service has the expected content before relying on it for rollback.
 The default manual choice, `none`, does not deploy.
 
 To recover from a failed Static Web Apps publish, inspect the live site first, then dispatch from
@@ -134,7 +130,7 @@ The workflow downloads its prebuilt Hugo artifact and runs
 `dotnet aspire do publish-static-site-candidate`. Aspire checks the existing Standard app in
 `blog` and requires all four custom domains to be ready before retrieving its deployment key.
 Aspire retrieves the site's existing key for each run and passes it to the pinned upload client
-in memory. It is not stored as a GitHub secret or workflow output. The client uploads a separate copy of the artifact, without the IIS `web.config`. The
+in memory. It is not stored as a GitHub secret or workflow output. The client uploads a separate copy of the artifact with SWA routing configuration. The
 generated routing rules preserve sibling `.html` redirects, though those redirects can drop query
 parameters.
 

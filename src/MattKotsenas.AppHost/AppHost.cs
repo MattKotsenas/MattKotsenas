@@ -1,7 +1,4 @@
 using MattKotsenas.AppHost;
-using MattKotsenas.Hosting.Azure.Dns;
-
-using Aspire.Hosting.Azure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -29,64 +26,12 @@ if (builder.ExecutionContext.IsPublishMode)
         .Bind(builder.Configuration.GetSection("Azure"));
     builder.Services.AddSingleton<IValidateOptions<AzureDeploymentOptions>, AzureDeploymentOptionsValidator>();
 
-    var legacyResourceGroup = builder.AddParameter(
-        "legacyWebResourceGroupName",
-        "Default-Web-WestUS",
-        publishValueAsDefault: true);
-    var legacyWeb = builder.AddLegacyWebAppReference(legacyResourceGroup);
     var dnsResourceGroup = builder.AddParameter(
         "dnsResourceGroupName",
         () => builder.Configuration["Parameters:dnsResourceGroupName"] ?? "dns",
         publishValueAsDefault: true);
-    builder.AddDeploymentBootstrap(dnsResourceGroup, legacyResourceGroup);
+    builder.AddDeploymentBootstrap(dnsResourceGroup);
     builder.AddStaticSiteCandidate();
-    var rootZoneName = builder.AddParameter(
-        "rootDnsZoneName",
-        BlogDomains.Root,
-        publishValueAsDefault: true);
-    var blogZoneName = builder.AddParameter(
-        "blogDnsZoneName",
-        BlogDomains.Blog,
-        publishValueAsDefault: true);
-    var legacyRootVerificationId = builder.AddParameter(
-        "legacyRootVerificationId",
-        "F883000E15157DBAA27BE77E3C2BFB8F5B8D3E5BED81331607354AA636C349BE",
-        publishValueAsDefault: true);
-    var rootZone = builder
-        .AddAzureDnsZone("root-zone", BlogDomains.Root)
-        .PublishAsExisting(rootZoneName, dnsResourceGroup);
-    rootZone.Resource.Scope =
-        new AzureBicepResourceScope(dnsResourceGroup.Resource);
-    var blogZone = builder
-        .AddAzureDnsZone("blog-zone", BlogDomains.Blog)
-        .PublishAsExisting(blogZoneName, dnsResourceGroup);
-    blogZone.Resource.Scope =
-        new AzureBicepResourceScope(dnsResourceGroup.Resource);
-    var verificationId =
-        legacyWeb.GetOutput("customDomainVerificationId");
-
-    // Production routing changes and rollback are operator-owned, not part of preview deployment.
-    rootZone
-        .AddTxtRecordSet(
-            "root-apex-verification",
-            "asuid")
-        .WithRecord(verificationId)
-        .WithRecord(legacyRootVerificationId);
-    rootZone
-        .AddTxtRecordSet(
-            "root-www-verification",
-            "asuid.www")
-        .WithRecord(verificationId);
-    blogZone
-        .AddTxtRecordSet(
-            "blog-apex-verification",
-            "asuid")
-        .WithRecord(verificationId);
-    blogZone
-        .AddTxtRecordSet(
-            "blog-www-verification",
-            "asuid.www")
-        .WithRecord(verificationId);
 }
 
 #pragma warning disable ASPIREPIPELINES005
