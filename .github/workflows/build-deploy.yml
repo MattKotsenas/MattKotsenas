@@ -14,7 +14,6 @@ on:
         options:
           - none
           - static-site
-          - static-site-candidate
 
 permissions:
   contents: read
@@ -88,11 +87,10 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' ||
-       (github.event_name == 'workflow_dispatch' && (inputs.destination == 'static-site' || inputs.destination == 'static-site-candidate')))
+       (github.event_name == 'workflow_dispatch' && inputs.destination == 'static-site'))
     timeout-minutes: 15
     concurrency:
-      # Match older workflow revisions so their uploads share this queue.
-      group: deploy-static-site-candidate
+      group: deploy-static-site
       queue: max
       cancel-in-progress: false
     permissions:

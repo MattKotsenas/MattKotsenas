@@ -109,8 +109,7 @@ names can remain, requiring explicit stale-assignment cleanup and another approv
 A push to `main` publishes to Static Web Apps after the Hugo build and AppHost checks pass.
 
 To publish manually, run **Build and Deploy** from `main` and select `static-site`.
-The default manual choice, `none`, does not deploy. Existing dispatches with `static-site-candidate` and
-Aspire invocations of `publish-static-site-candidate` remain supported.
+The default manual choice, `none`, does not deploy.
 
 To recover from a failed Static Web Apps publish, inspect the live site first, then dispatch from
 current `main`. The job checks that its revision matches `main` before starting Aspire. Do not

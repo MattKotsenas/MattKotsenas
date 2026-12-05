@@ -11,7 +11,6 @@ public sealed class StaticSitePipelineTests
 {
     [Theory]
     [InlineData(StaticSiteExtensions.Target, true)]
-    [InlineData(StaticSiteExtensions.LegacyTarget, true)]
     [InlineData("deploy", false)]
     [InlineData("publish", false)]
     [InlineData("bootstrap", false)]
