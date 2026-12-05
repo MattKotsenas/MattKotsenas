@@ -149,7 +149,7 @@ public sealed class BootstrapTests
     }
 
     [Fact]
-    public async Task NativeBootstrapDeclaresMainOnlyIdentityAndGroupBoundaryWithExplicitMigrationExceptions()
+    public async Task NativeBootstrapDeclaresMainOnlyIdentityWithoutLegacySiteAccess()
     {
         var token = TestContext.Current.CancellationToken;
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.MattKotsenas_AppHost>(["--operation", "publish"], token);
@@ -174,48 +174,7 @@ public sealed class BootstrapTests
         Assert.NotNull(dns.Scope);
         Assert.Contains("scope: rootZone", dns.GetBicepTemplateString());
         Assert.Contains("scope: blogZone", dns.GetBicepTemplateString());
-        var legacy = Assert.IsAssignableFrom<AzureBicepResource>(Assert.Single(model.Resources, resource => resource.Name == "migration-legacy-reader"));
-        Assert.NotNull(legacy.Scope);
-        Assert.Contains("scope: legacySite", legacy.GetBicepTemplateString());
-    }
-
-    [Theory]
-    [InlineData("dns", "Default-Web-WestUS")]
-    [InlineData("custom-dns-group", "custom-legacy-group")]
-    public async Task BootstrapAndApplicationUseTheSameResolvedExternalGroups(string dnsGroup, string legacyGroup)
-    {
-        var token = TestContext.Current.CancellationToken;
-        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.MattKotsenas_AppHost>(
-            [
-                "--operation", "publish",
-                "Pipeline:ListSteps=true",
-                "AppHost:DeploymentStatePathSha256=",
-                "AppHost:LegacyDeploymentStatePathSha256=",
-            ], token);
-        builder.Services.Configure<PipelineOptions>(options => options.Step = WellKnownPipelineSteps.BeforeStart);
-        await using var app = await builder.BuildAsync(token);
-        await app.StartAsync(token);
-        var model = app.Services.GetRequiredService<DistributedApplicationModel>();
-        var dnsParameter = Assert.Single(model.Resources.OfType<ParameterResource>(), parameter => parameter.Name == "dnsResourceGroupName");
-        var legacyParameter = Assert.Single(model.Resources.OfType<ParameterResource>(), parameter => parameter.Name == "legacyWebResourceGroupName");
-        Assert.Equal("dns", await dnsParameter.GetValueAsync(token));
-        Assert.Equal("Default-Web-WestUS", await legacyParameter.GetValueAsync(token));
-        await dnsParameter.SetValueAsync(dnsGroup, token);
-        await legacyParameter.SetValueAsync(legacyGroup, token);
-        Assert.Equal(dnsGroup, await dnsParameter.GetValueAsync(token));
-        Assert.Equal(legacyGroup, await legacyParameter.GetValueAsync(token));
-        foreach (var name in new[] { "root-zone", "blog-zone", "migration-dns-permissions" })
-        {
-            var module = Assert.IsAssignableFrom<AzureBicepResource>(Assert.Single(model.Resources, resource => resource.Name == name));
-            Assert.NotNull(module.Scope);
-            Assert.Same(dnsParameter, module.Scope.ResourceGroup);
-        }
-        var legacyPermissions = Assert.IsAssignableFrom<AzureBicepResource>(Assert.Single(model.Resources, resource => resource.Name == "migration-legacy-reader"));
-        Assert.NotNull(legacyPermissions.Scope);
-        Assert.Same(legacyParameter, legacyPermissions.Scope.ResourceGroup);
-        var legacyReference = Assert.IsAssignableFrom<AzureBicepResource>(Assert.Single(model.Resources, resource => resource.Name == "legacy-web"));
-        Assert.Contains("param legacyWebResourceGroupName string", legacyReference.GetBicepTemplateString());
-        Assert.Same(legacyParameter, legacyReference.Parameters["legacyWebResourceGroupName"]);
+        Assert.DoesNotContain(model.Resources.OfType<AzureBicepResource>(), resource => resource.GetBicepTemplateString().Contains("acdd72a7-3385-48ef-bd42-f606fba81ae7", StringComparison.Ordinal));
     }
 
     private static JsonObject Credential() => new()

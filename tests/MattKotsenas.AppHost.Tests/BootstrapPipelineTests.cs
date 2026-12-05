@@ -11,7 +11,7 @@ public sealed class BootstrapPipelineTests
 {
     private const string StopStep = "test-stop-before-actions";
     private static readonly string[] BootstrapResources =
-        ["deployment-bootstrap", "migration-dns-permissions", "migration-legacy-reader"];
+        ["deployment-bootstrap", "migration-dns-permissions"];
 
     [Fact]
     public async Task PublishModelContainsNativeBootstrapWithoutLocalContainer()
@@ -58,14 +58,13 @@ public sealed class BootstrapPipelineTests
     }
 
     [Fact]
-    public async Task NormalDeployDoesNotBuildOrProvisionContainerApps()
+    public async Task NormalDeployDoesNotProvisionLegacyHostingOrDns()
     {
         await using var app = await PreparePublishAppAsync();
         var steps = await CaptureSelectedAsync(app, WellKnownPipelineSteps.Deploy, runPreflight: true);
         Assert.Contains(steps, step => step.Name == "bootstrap-preflight");
-        Assert.Contains(steps, step => step.Resource?.Name == "root-zone" && step.Tags.Contains(WellKnownPipelineTags.ProvisionInfrastructure));
         Assert.DoesNotContain(steps, step =>
-            step.Resource?.Name is "blog" or "container-apps" or "container-apps-acr" ||
+            step.Resource?.Name is "blog" or "legacy-web" or "root-zone" or "blog-zone" or "container-apps" or "container-apps-acr" ||
             step.Tags.Any(tag => tag is WellKnownPipelineTags.BuildCompute or
                 WellKnownPipelineTags.PushContainerImage or WellKnownPipelineTags.DeployCompute));
         Assert.DoesNotContain(steps, step => step.Name == "bootstrap" || BootstrapResources.Contains(step.Resource?.Name));
@@ -75,7 +74,6 @@ public sealed class BootstrapPipelineTests
     [InlineData("bootstrap")]
     [InlineData("provision-deployment-bootstrap")]
     [InlineData("provision-migration-dns-permissions")]
-    [InlineData("provision-migration-legacy-reader")]
     [InlineData("test-bootstrap-alias")]
     public async Task EveryBootstrapEntryPointRequiresPreflightBeforeNativeAuthenticationAndContext(string target)
     {
@@ -96,13 +94,12 @@ public sealed class BootstrapPipelineTests
     [InlineData("bootstrap")]
     [InlineData("provision-deployment-bootstrap")]
     [InlineData("provision-migration-dns-permissions")]
-    [InlineData("provision-migration-legacy-reader")]
     [InlineData("test-bootstrap-alias")]
     public async Task FailedPreflightStopsBeforeAnyAzureOrGitHubWriteAction(string target)
     {
         await using var app = await PreparePublishAppAsync();
         var pipeline = app.Services.GetRequiredService<IDistributedApplicationPipeline>();
-        pipeline.AddStep("test-bootstrap-alias", _ => Task.CompletedTask, dependsOn: "provision-migration-legacy-reader");
+        pipeline.AddStep("test-bootstrap-alias", _ => Task.CompletedTask, dependsOn: "provision-migration-dns-permissions");
         var reachedExternalBoundary = 0;
         pipeline.AddStep(StopStep, _ =>
         {

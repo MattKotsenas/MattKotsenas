@@ -14,15 +14,13 @@ public sealed class BootstrapCliTests
     private const string Subscription = "11111111-1111-1111-1111-111111111111";
     private const string Tenant = "22222222-2222-2222-2222-222222222222";
 
-    [Theory]
-    [InlineData("missing", "Default-Web-WestUS")]
-    [InlineData("dns", "missing")]
-    public async Task MissingExternalGroupStopsBootstrapBeforeHostingOrIdentityProvisioning(string dns, string legacy)
+    [Fact]
+    public async Task MissingExternalGroupStopsBootstrapBeforeHostingOrIdentityProvisioning()
     {
         using var cli = new FakeCli("missing");
         Assert.Empty(cli.Trace);
         var error = await Assert.ThrowsAsync<CommandExecutionException>(() => BootstrapPreflight.VerifyAsync(
-            TargetOptions(), [new ParameterResource("dns", _ => dns), new ParameterResource("legacy", _ => legacy)],
+            TargetOptions(), [new ParameterResource("dns", _ => "missing")],
             TestContext.Current.CancellationToken));
         Assert.Equal(44, error.ExitCode);
         Assert.Contains("group show --name missing --subscription " + Subscription, cli.Trace);
@@ -31,18 +29,17 @@ public sealed class BootstrapCliTests
     }
 
     [Theory]
-    [InlineData("dns", "Default-Web-WestUS")]
-    [InlineData("dns-override", "legacy-override")]
-    public async Task BootstrapChecksResolvedExternalGroupsAndAllowsNewHostingGroup(string dns, string legacy)
+    [InlineData("dns")]
+    [InlineData("dns-override")]
+    public async Task BootstrapChecksResolvedExternalGroupsAndAllowsNewHostingGroup(string dns)
     {
         using var cli = new FakeCli("missing");
         Assert.Empty(cli.Trace);
         var tenant = await BootstrapPreflight.VerifyAsync(
-            TargetOptions(), [new ParameterResource("dns", _ => dns), new ParameterResource("legacy", _ => legacy)],
+            TargetOptions(), [new ParameterResource("dns", _ => dns)],
             TestContext.Current.CancellationToken);
         Assert.Equal(Tenant, tenant);
         Assert.Contains($"group show --name {dns} --subscription {Subscription}", cli.Trace);
-        Assert.Contains($"group show --name {legacy} --subscription {Subscription}", cli.Trace);
         Assert.Contains("group exists --name blog", cli.Trace);
         Assert.DoesNotContain("identity", cli.Trace);
     }
