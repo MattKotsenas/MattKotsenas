@@ -183,7 +183,7 @@ public sealed class StaticSitePublicationTests
                 "/404.html" => Redirect("/404"),
                 "/404" => Respond(HttpStatusCode.NotFound, brokenPath == path ? "wrong page" : "branded"),
                 "/web.config" => Respond(HttpStatusCode.NotFound, "platform 404"),
-                "/__swa-candidate-probe-not-found" => Respond(HttpStatusCode.NotFound, "branded"),
+                "/__swa-probe-not-found" => Respond(HttpStatusCode.NotFound, "branded"),
                 _ => Respond(HttpStatusCode.NotFound, ""),
             });
         }

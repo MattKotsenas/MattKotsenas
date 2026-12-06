@@ -1,36 +1,75 @@
-# Configure Azure deployment
+# Deploy the blog
 
-An authorized operator runs `dotnet aspire do bootstrap` to provision the GitHub deployment identity and
-configure this repository's Azure variables. The AppHost in `src/MattKotsenas.AppHost` keeps bootstrap
-separate from publication to the existing Static Web App. The [migration checklist](container-app-migration.md)
-explains the separate live App Service teardown.
+## Publish to Static Web Apps
 
-## Authority and prerequisites
+A push to `main` publishes the blog after the Hugo build and AppHost checks pass. To publish manually,
+run **Build and Deploy** from `main` and choose `static-site`. The default choice, `none`, runs the
+checks and build without publishing.
 
-Bootstrap changes Azure resources, role assignments, GitHub OIDC configuration, and repository variables.
-Obtain approval for the identity and variable handoff before running it. During an identity replacement, retain
-a recovery operator and the superseded identity until the new identity passes an approved deployment validation.
+If publication fails, inspect what the live site serves before retrying. Start a new run from current
+`main`; do not rerun old workflows or deploy old templates. They can publish stale content or restore
+retired hosting and DNS settings. The current workflow queues uploads and checks that its commit
+still matches `main` before it starts Aspire.
 
-Authenticate Azure CLI and GitHub CLI as the authorized operator. The operator needs Azure deployment and
-role-assignment authority at the scopes below, plus permission to configure this repository's Actions OIDC
-subject and variables. Before starting, verify the credential can update repository OIDC customization and write
-repository variables. The user-assigned managed identity uses ARM provisioning; Graph application-administration
-consent is unnecessary.
+The workflow runs `dotnet aspire do publish-static-site` with the Hugo artifact. Aspire checks the
+existing Standard Static Web App in `blog` and its four custom domains before retrieving the deployment key.
+It passes the key to the pinned upload client in memory. GitHub does not store the key as a secret or output.
+Publication changes site content and routing rules; it does not provision Azure resources or edit DNS.
 
-The subscription must be explicit and the hosting resource group is fixed to `blog`. Bootstrap can create
-`blog`. It does not require external DNS resources.
+After upload, Aspire connects directly to Static Web Apps using the default hostname and all four
+custom names. It checks the served artifact over trusted HTTPS, requires at least 30 days of certificate
+validity, and checks historical redirects and 404 responses. Sibling `.html` redirects can drop query
+parameters; the root index redirect preserves them. A failed check does not undo the upload.
 
-| Scope | Identity grants | Purpose |
-| --- | --- | --- |
-| `blog` resource group | Contributor | Lets the workflow retrieve the Static Web App's deployment key |
+## DNS and public HTTPS
 
-Bootstrap leaves existing assignments undeleted. See the [migration checklist](container-app-migration.md) for
-retiring grants left from the migration.
+The homelab AppHost owns the DNS zones and delegation. The blog operator owns the two apex A records
+and two WWW CNAME records. Preserve the four Static Web Apps validation TXT values and their TTLs.
+Review DNS changes separately and check the authoritative records and all four public names afterward.
+
+The daily **Public HTTPS Health** workflow connects through public DNS. It requires HTTP 200 for a
+`HEAD /` request and at least 30 days of certificate validity on each hostname. To run it locally:
+
+```bash
+dotnet tool restore
+dotnet aspire do check-public-https --environment preview --non-interactive
+```
+
+An initial certificate or a passing check shows what the site serves at that moment. Neither tells you
+whether Static Web Apps will serve a replacement before the 30-day threshold.
+
+App Service and Container Apps are retired, and their old validation values have been removed.
+[Issue #22](https://github.com/MattKotsenas/MattKotsenas/issues/22) tracks the migration.
+App Service is no longer a rollback option.
+
+## Check generated templates
+
+CI runs this command to check the Bicep files in `generated/azure`:
+
+```bash
+dotnet tool restore
+dotnet aspire do publish-and-diff --output-path generated/azure --environment preview --non-interactive
+```
+
+The command regenerates the files, then fails if they differ. Review the diff even if the command fails.
+For intentional changes, run `dotnet aspire publish --output-path generated/azure --environment preview --non-interactive`
+and commit the reviewed output. These commands generate local files; they do not upload the site.
+
+The `--environment preview` flag names the Aspire environment. It does not select a preview site:
+`publish-static-site` always targets the existing production Static Web App.
 
 ## Run bootstrap
 
-From the repository root, set `SUBSCRIPTION_ID` to the approved subscription GUID, review the rollout gates
-below, then run:
+Use bootstrap to set up or repair the GitHub deployment identity. Routine publication does not run it.
+Bootstrap targets the fixed identity `github-MattKotsenas-blog` in the `blog` resource group.
+It does not create a second identity or recreate a missing Static Web App.
+
+Get approval before running bootstrap. Sign in with Azure CLI and GitHub CLI as an operator who can
+provision resources and assign roles in `blog`, create that resource group if needed, and change this
+repository's Actions OIDC settings and variables. The GitHub identity itself needs Contributor on
+`blog`; it needs no DNS access.
+
+From the repository root, set `SUBSCRIPTION_ID` to the approved Azure subscription GUID and run:
 
 ```bash
 dotnet tool restore
@@ -41,96 +80,14 @@ dotnet aspire do bootstrap \
   --Azure:Location=westus3
 ```
 
-`aspire.config.json` selects the AppHost. Bootstrap preflight runs before native Azure authentication/context
-setup and provisioning. It checks the target subscription, repository metadata, and any existing federated
-credentials on the named managed identity. Only targets that provision the identity module run this preflight.
+Bootstrap checks the Azure account and repository before provisioning. If the identity already exists,
+bootstrap checks its federated credential and stops if it finds unexpected trust settings. After Azure
+provisioning, it verifies the immutable GitHub OIDC subject for `main` and writes the repository variables
+`AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and `AZURE_SUBSCRIPTION_ID`.
+Changes to GitHub's OIDC subject format apply to the repository, so check any other workflows that use OIDC.
 
-After native Azure provisioning, bootstrap enables and verifies immutable GitHub OIDC and writes
-`AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and `AZURE_SUBSCRIPTION_ID`. The identity is `github-MattKotsenas-blog`;
-its declared federated credential is `github-main-immutable`. Its issuer is exactly
-`https://token.actions.githubusercontent.com`, its audience is `api://AzureADTokenExchange`, and its subject is
-`repo:MattKotsenas@51421/MattKotsenas@8395662:ref:refs/heads/main`. Only the main branch matches this subject.
-
-Preflight rejects an existing identity with unexpected federated credentials before applying new grants.
-An identity with no credentials can converge after a partial creation. Effective and inherited permissions
-require a separate inventory. Separately authorized writers retain the ability to change trust.
-
-## Publish and deploy
-
-Preserve local work before generating artifacts. Review the generated diff before rerunning checks or deploying.
-Publish exports bootstrap and the existing Static Web Apps reference to `generated/azure`:
-
-```bash
-dotnet aspire publish --output-path generated/azure --environment preview --non-interactive
-```
-
-Routine blog publication does not provision Azure resources. See [Publish to Static Web Apps](#publish-to-static-web-apps).
-
-CI checks generated output through `WithOutputDiffing` and the `publish-and-diff` target:
-
-```bash
-dotnet aspire do publish-and-diff --output-path generated/azure --environment preview --non-interactive
-```
-
-This command regenerates files, then fails if selected output differs. It changes the output tree even on a
-drift failure. Review those changes, regenerate intentionally, and commit approved artifacts before rerunning
-the check.
-
-## Procedure for an approved identity replacement
-
-1. Review the generated templates and inventory the existing deployment identity, direct/inherited grants,
-   repository variables, and OIDC configuration. Retain recovery access through validation.
-2. Obtain approval for the identity handoff, then run bootstrap. It replaces the three GitHub Azure variables.
-   Existing access remains in place. Enabling immutable subjects affects other workflows using this repository's
-   OIDC configuration; verify their trust configuration before proceeding.
-3. Review and commit regenerated artifacts, then verify a main-only Static Web Apps publication with the
-   new identity. Confirm the live site serves the new artifact and the four public DNS records remain unchanged.
-4. After validation, obtain separate approval to remove the superseded identity and its unused grants.
-   Inventory grants at their actual scopes. Incremental deployment preserves grants omitted from templates.
-
-These steps describe an identity replacement, not outstanding migration tasks. Running them requires separate
-approval. Follow the [migration checklist](container-app-migration.md) for current completion and removal gates.
-
-## Reruns and failures
-
-Native incremental deployment converges declared resources. Undeclared credentials, grants, identities, and
-external resources remain until an explicit cleanup operation removes them.
-
-Partial effects persist: Azure resources and grants can remain after deployment failure. GitHub OIDC can be
-enabled while readback or a variable write fails; earlier variable writes remain. Stop competing deployments,
-inspect the CLI error and current Azure/GitHub state, and understand the cause before rerunning. Recovery
-requires inspection and explicit repair; automatic rollback is unavailable.
-
-Preserve the managed identity during recovery. Recreating it changes its principal while existing role-assignment
-names can remain, requiring explicit stale-assignment cleanup and another approved variable handoff.
-
-## Publish to Static Web Apps
-
-A push to `main` publishes to Static Web Apps after the Hugo build and AppHost checks pass.
-
-To publish manually, run **Build and Deploy** from `main` and select `static-site`.
-The default manual choice, `none`, does not deploy.
-
-To recover from a failed Static Web Apps publish, inspect the live site first, then dispatch from
-current `main`. The job checks that its revision matches `main` before starting Aspire. Do not
-rerun older workflows that lack this check: they can publish an older artifact to the live site.
-
-Both Static Web Apps paths use the three Azure repository variables from bootstrap. The existing
-deployment identity's Contributor grant on `blog` lets it retrieve the site's deployment key;
-no new grant is needed.
-
-The workflow downloads its prebuilt Hugo artifact and runs
-`dotnet aspire do publish-static-site`. Aspire checks the existing Standard app in
-`blog` and requires all four custom domains to be ready before retrieving its deployment key.
-Aspire retrieves the site's existing key for each run and passes it to the pinned upload client
-in memory. It is not stored as a GitHub secret or workflow output. The client uploads a separate copy of the artifact with SWA routing configuration. The
-generated routing rules preserve sibling `.html` redirects, though those redirects can drop query
-parameters.
-
-The target does not run an ARM deployment, change custom domains or DNS, or provision certificates.
-After upload, it verifies the homepage at the site's stable inbound address for the app's
-default hostname and all four custom names, using trusted HTTPS with at least 30 days of certificate
-validity. The checks do not rely on public routing. It also checks the generated historical redirects,
-root index query preservation, and 404 behavior. A failed verification does not roll back an
-upload. The separate public HTTPS workflow checks the live names through public DNS and retains
-the 30-day certificate threshold.
+After bootstrap, use an approved publication from `main` to verify that the identity can deploy and the live
+site serves the uploaded artifact. If bootstrap fails, check Azure resources and GitHub settings before
+rerunning: some writes may already have succeeded. Keep the existing identity during repair. Replacing it
+requires a separate handoff; the new principal needs its own assignment and a publication check before you
+remove the old identity or its grants. Removing a grant from Bicep does not revoke it in Azure.

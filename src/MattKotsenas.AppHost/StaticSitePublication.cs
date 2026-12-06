@@ -327,7 +327,7 @@ internal static class StaticSitePublication
         using var indexResponse = await client.GetAsync(redirectedIndex, cancellationToken);
         await RequirePageAsync(indexResponse, redirectedIndex, indexPath, HttpStatusCode.OK, cancellationToken);
 
-        var missingPath = new Uri(origin, "/__swa-candidate-probe-not-found");
+        var missingPath = new Uri(origin, "/__swa-probe-not-found");
         using var missing = await client.GetAsync(missingPath, cancellationToken);
         await RequirePageAsync(missing, missingPath, "404.html", HttpStatusCode.NotFound, cancellationToken);
 
