@@ -18,16 +18,14 @@ repository variables. The user-assigned managed identity uses ARM provisioning; 
 consent is unnecessary.
 
 The subscription must be explicit and the hosting resource group is fixed to `blog`. Bootstrap can create
-`blog`. The external `dns` resource group and both zones must already exist.
+`blog`. It does not require external DNS resources.
 
 | Scope | Identity grants | Purpose |
 | --- | --- | --- |
-| `blog` resource group | Contributor; Role Based Access Control Administrator | Contributor lets the workflow retrieve the Static Web App's deployment key. The RBAC administrator grant remains from preview setup; review its removal separately. |
-| `dns` resource group | Template Spec Contributor | Grant retained from the migration; not used by publication |
-| `kotsenas.com` and `matt.kotsenas.com` zones in `dns` | DNS Zone Contributor on each zone | Grants retained from the migration; not used by publication |
+| `blog` resource group | Contributor | Lets the workflow retrieve the Static Web App's deployment key |
 
-The `blog` roles grant application-level authority. External grants are isolated in `MigrationPermissions.cs`;
-see their [removal gates](container-app-migration.md).
+Bootstrap leaves existing assignments undeleted. See the [migration checklist](container-app-migration.md) for
+retiring grants left from the migration.
 
 ## Run bootstrap
 
@@ -44,9 +42,8 @@ dotnet aspire do bootstrap \
 ```
 
 `aspire.config.json` selects the AppHost. Bootstrap preflight runs before native Azure authentication/context
-setup and provisioning. It verifies the target subscription and repository metadata, reads the required
-external groups, and inspects any existing federated credentials on the named managed identity. Only selected
-bootstrap-resource targets run the GitHub/Azure CLI preflight.
+setup and provisioning. It checks the target subscription, repository metadata, and any existing federated
+credentials on the named managed identity. Only targets that provision the identity module run this preflight.
 
 After native Azure provisioning, bootstrap enables and verifies immutable GitHub OIDC and writes
 `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and `AZURE_SUBSCRIPTION_ID`. The identity is `github-MattKotsenas-blog`;
@@ -57,10 +54,6 @@ its declared federated credential is `github-main-immutable`. Its issuer is exac
 Preflight rejects an existing identity with unexpected federated credentials before applying new grants.
 An identity with no credentials can converge after a partial creation. Effective and inherited permissions
 require a separate inventory. Separately authorized writers retain the ability to change trust.
-
-Group reads check existence at preflight time; concurrent deletion remains possible. Aspire 17's native deploy
-path can create resource groups, including when a subsequent group read fails. Effective Azure RBAC defines
-the authority boundary. Retiring superseded subscription-wide grants requires a separately approved action.
 
 ## Publish and deploy
 
@@ -115,7 +108,7 @@ names can remain, requiring explicit stale-assignment cleanup and another approv
 
 A push to `main` publishes to Static Web Apps after the Hugo build and AppHost checks pass.
 
-To publish manually, run **Build and Deploy** from `main` and select `static-site-candidate`.
+To publish manually, run **Build and Deploy** from `main` and select `static-site`.
 The default manual choice, `none`, does not deploy.
 
 To recover from a failed Static Web Apps publish, inspect the live site first, then dispatch from
@@ -127,7 +120,7 @@ deployment identity's Contributor grant on `blog` lets it retrieve the site's de
 no new grant is needed.
 
 The workflow downloads its prebuilt Hugo artifact and runs
-`dotnet aspire do publish-static-site-candidate`. Aspire checks the existing Standard app in
+`dotnet aspire do publish-static-site`. Aspire checks the existing Standard app in
 `blog` and requires all four custom domains to be ready before retrieving its deployment key.
 Aspire retrieves the site's existing key for each run and passes it to the pinned upload client
 in memory. It is not stored as a GitHub secret or workflow output. The client uploads a separate copy of the artifact with SWA routing configuration. The

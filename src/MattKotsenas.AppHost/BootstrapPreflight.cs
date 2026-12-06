@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Aspire.Hosting.ApplicationModel;
 using CliWrap;
 using CliWrap.Buffered;
 using Microsoft.Extensions.Options;
@@ -16,7 +15,7 @@ internal static class BootstrapPreflight
     internal const string SubjectPrefix = "repo:MattKotsenas@51421/MattKotsenas@8395662";
     internal const string Subject = SubjectPrefix + ":ref:refs/heads/main";
 
-    internal static async Task<string> VerifyAsync(IOptions<AzureDeploymentOptions> options, IEnumerable<ParameterResource> requiredGroups, CancellationToken cancellationToken)
+    internal static async Task<string> VerifyAsync(IOptions<AzureDeploymentOptions> options, CancellationToken cancellationToken)
     {
         var target = options.Value;
         var subscriptionId = target.SubscriptionId!;
@@ -33,14 +32,6 @@ internal static class BootstrapPreflight
             (configuredTenantId is not null && !string.Equals(configuredTenantId, tenantId, StringComparison.OrdinalIgnoreCase)))
         {
             throw new InvalidOperationException("Azure CLI account differs from the configured subscription or tenant.");
-        }
-
-        foreach (var requiredGroup in requiredGroups)
-        {
-            var name = await requiredGroup.GetValueAsync(cancellationToken);
-            await Cli.Wrap("az")
-                .WithArguments(["group", "show", "--name", name!, "--subscription", subscriptionId, "--only-show-errors", "--output", "none"])
-                .ExecuteBufferedAsync(cancellationToken);
         }
 
         var groupResult = await Cli.Wrap("az")

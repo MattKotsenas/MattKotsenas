@@ -9,11 +9,11 @@ using System.Text.Json;
 using Azure.Core;
 using Azure.Identity;
 
-using static MattKotsenas.AppHost.StaticSiteCandidateExtensions;
+using static MattKotsenas.AppHost.StaticSiteExtensions;
 
 namespace MattKotsenas.AppHost;
 
-internal static class StaticSiteCandidatePublication
+internal static class StaticSitePublication
 {
     private const string ApiVersion = "2025-03-01";
     private const string ClientUrl = "https://swalocaldeployv2-bndtgugjgqc3dhdx.b01.azurefd.net/downloads/a58ffd5ddfced557500b295844f2490acc313951/linux/StaticSitesClient";
@@ -46,7 +46,7 @@ internal static class StaticSiteCandidatePublication
 
             using var resource = await ReadAsync(HttpMethod.Get, "");
             using var domains = await ReadAsync(HttpMethod.Get, "/customDomains");
-            var address = VerifyCandidate(resource.RootElement, domains.RootElement, resourceId);
+            var address = VerifySite(resource.RootElement, domains.RootElement, resourceId);
             using (var secrets = await ReadAsync(HttpMethod.Post, "/listSecrets"))
             {
                 var key = secrets.RootElement.GetProperty("properties").GetProperty("apiKey").GetString();
@@ -78,7 +78,7 @@ internal static class StaticSiteCandidatePublication
         }
     }
 
-    internal static IPAddress VerifyCandidate(JsonElement site, JsonElement domains, string resourceId)
+    internal static IPAddress VerifySite(JsonElement site, JsonElement domains, string resourceId)
     {
         var properties = site.GetProperty("properties");
         if (!string.Equals(site.GetProperty("id").GetString(), resourceId, StringComparison.OrdinalIgnoreCase) ||
@@ -91,7 +91,7 @@ internal static class StaticSiteCandidatePublication
             !IPAddress.TryParse(properties.GetProperty("stableInboundIP").GetString(), out var address) ||
             !MatchesHostnames(properties.GetProperty("customDomains").EnumerateArray().Select(entry => entry.GetString())))
         {
-            throw new InvalidOperationException("The Static Web Apps resource does not match the prevalidated candidate.");
+            throw new InvalidOperationException("The Static Web Apps resource does not match the configured production site.");
         }
 
         if ((domains.TryGetProperty("nextLink", out var next) && !string.IsNullOrEmpty(next.GetString())) ||
@@ -101,7 +101,7 @@ internal static class StaticSiteCandidatePublication
                 .Select(entry => entry.GetProperty("domainName").GetString())) ||
             domains.GetProperty("value").GetArrayLength() != BlogDomains.PublicHostnames.Count())
         {
-            throw new InvalidOperationException("The candidate must have exactly the four expected Ready custom domains.");
+            throw new InvalidOperationException("The Static Web App must have exactly the four expected Ready custom domains.");
         }
 
         return address;
@@ -115,7 +115,7 @@ internal static class StaticSiteCandidatePublication
         if (!OperatingSystem.IsLinux() || System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture !=
             System.Runtime.InteropServices.Architecture.X64)
         {
-            throw new PlatformNotSupportedException("Candidate publication uses the pinned Linux x64 StaticSitesClient.");
+            throw new PlatformNotSupportedException("Publication uses the pinned Linux x64 StaticSitesClient.");
         }
 
         using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
@@ -206,7 +206,7 @@ internal static class StaticSiteCandidatePublication
 
         if (process.ExitCode != 0)
         {
-            throw new InvalidOperationException($"StaticSitesClient exited {process.ExitCode}. Check candidate state before re-running; native output is suppressed.");
+            throw new InvalidOperationException($"StaticSitesClient exited {process.ExitCode}. Check the production site before rerunning; uploader output is suppressed.");
         }
     }
 
@@ -250,7 +250,7 @@ internal static class StaticSiteCandidatePublication
                 !markers.SequenceEqual([marker]) ||
                 !(await page.Content.ReadAsByteArrayAsync(cancellationToken)).AsSpan().SequenceEqual(expected))
             {
-                throw new HttpRequestException($"Candidate {host} did not serve the uploaded artifact over trusted HTTPS.");
+                throw new HttpRequestException($"{host} did not serve the uploaded artifact over trusted HTTPS.");
             }
         }
 
@@ -272,7 +272,7 @@ internal static class StaticSiteCandidatePublication
             if (response.StatusCode != expectedStatus ||
                 !(await response.Content.ReadAsByteArrayAsync(ct)).AsSpan().SequenceEqual(expected))
             {
-                throw new HttpRequestException($"Candidate did not serve the expected response for {url.AbsolutePath}.");
+                throw new HttpRequestException($"The Static Web App did not serve the expected response for {url.AbsolutePath}.");
             }
         }
 
@@ -283,7 +283,7 @@ internal static class StaticSiteCandidatePublication
             using var response = await client.GetAsync(from, ct);
             if (response.StatusCode != HttpStatusCode.MovedPermanently || response.Headers.Location is not { } location)
             {
-                throw new HttpRequestException($"Candidate did not permanently redirect {from.AbsolutePath}.");
+                throw new HttpRequestException($"The Static Web App did not permanently redirect {from.AbsolutePath}.");
             }
 
             return new Uri(from, location);
@@ -297,7 +297,7 @@ internal static class StaticSiteCandidatePublication
                 var redirected = await ReadRedirectAsync(from, ct);
                 if (!SameUrl(redirected, to) && !SameUrl(redirected, new Uri(to, query)))
                 {
-                    throw new HttpRequestException($"Candidate did not preserve the historical URL {from.AbsolutePath}.");
+                    throw new HttpRequestException($"The Static Web App did not preserve the historical URL {from.AbsolutePath}.");
                 }
 
                 var canonical = new Uri(to.AbsoluteUri.TrimEnd('/') + "/" + redirected.Query);
@@ -321,7 +321,7 @@ internal static class StaticSiteCandidatePublication
         if (!SameUrl(redirectedIndex, new Uri(origin, query)) &&
             !SameUrl(redirectedIndex, new Uri(origin, "index" + query)))
         {
-            throw new HttpRequestException("Candidate did not preserve the query on the root index redirect.");
+            throw new HttpRequestException("The Static Web App did not preserve the query on the root index redirect.");
         }
 
         using var indexResponse = await client.GetAsync(redirectedIndex, cancellationToken);
@@ -348,7 +348,7 @@ internal static class StaticSiteCandidatePublication
         using var blocked = await client.GetAsync(new Uri(origin, "/web.config"), cancellationToken);
         if (blocked.StatusCode != HttpStatusCode.NotFound)
         {
-            throw new HttpRequestException("Candidate did not block /web.config.");
+            throw new HttpRequestException("The Static Web App did not block /web.config.");
         }
     }
 }

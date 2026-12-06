@@ -26,12 +26,8 @@ if (builder.ExecutionContext.IsPublishMode)
         .Bind(builder.Configuration.GetSection("Azure"));
     builder.Services.AddSingleton<IValidateOptions<AzureDeploymentOptions>, AzureDeploymentOptionsValidator>();
 
-    var dnsResourceGroup = builder.AddParameter(
-        "dnsResourceGroupName",
-        () => builder.Configuration["Parameters:dnsResourceGroupName"] ?? "dns",
-        publishValueAsDefault: true);
-    builder.AddDeploymentBootstrap(dnsResourceGroup);
-    builder.AddStaticSiteCandidate();
+    builder.AddDeploymentBootstrap();
+    builder.AddStaticSite();
 }
 
 #pragma warning disable ASPIREPIPELINES005

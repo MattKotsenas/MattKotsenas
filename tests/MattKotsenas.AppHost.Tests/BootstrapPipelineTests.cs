@@ -10,8 +10,7 @@ namespace MattKotsenas.AppHost.Tests;
 public sealed class BootstrapPipelineTests
 {
     private const string StopStep = "test-stop-before-actions";
-    private static readonly string[] BootstrapResources =
-        ["deployment-bootstrap", "migration-dns-permissions"];
+    private const string BootstrapResource = "deployment-bootstrap";
 
     [Fact]
     public async Task PublishModelContainsNativeBootstrapWithoutLocalContainer()
@@ -34,27 +33,27 @@ public sealed class BootstrapPipelineTests
         await using var app = await builder.BuildAsync(TestContext.Current.CancellationToken);
         var model = app.Services.GetRequiredService<DistributedApplicationModel>();
         Assert.Contains(model.Resources, resource => resource.Name == "blog");
-        Assert.DoesNotContain(model.Resources, resource => BootstrapResources.Contains(resource.Name));
+        Assert.DoesNotContain(model.Resources, resource => resource.Name == BootstrapResource);
         Assert.Empty(model.Resources.OfType<AzureBicepResource>());
         var steps = await CaptureSelectedAsync(app, "bootstrap", expectMissingTarget: true);
         Assert.Empty(steps);
     }
 
     [Fact]
-    public async Task BootstrapSelectsOnlyItsNativeModulesWithoutApplicationOrImages()
+    public async Task BootstrapSelectsOnlyItsIdentityModuleWithoutApplicationOrImages()
     {
         await using var app = await PreparePublishAppAsync();
         var steps = await CaptureSelectedAsync(app, "bootstrap");
-        var modules = steps.Where(step => step.Tags.Contains(WellKnownPipelineTags.ProvisionInfrastructure)).ToArray();
-        Assert.Equal(BootstrapResources.Order(StringComparer.Ordinal), modules.Select(step => step.Resource!.Name).Order(StringComparer.Ordinal));
-        Assert.All(modules, step => Assert.IsAssignableFrom<AzureBicepResource>(step.Resource));
+        var module = Assert.Single(steps, step => step.Tags.Contains(WellKnownPipelineTags.ProvisionInfrastructure));
+        var resource = Assert.IsAssignableFrom<AzureBicepResource>(module.Resource);
+        Assert.Equal(BootstrapResource, resource.Name);
         Assert.DoesNotContain(steps, step => step.Name == WellKnownPipelineSteps.Deploy);
         Assert.DoesNotContain(steps, step => step.Resource?.Name is "blog" or "legacy-web" or "root-zone" or "blog-zone" or "container-apps" or "container-apps-acr");
         Assert.DoesNotContain(steps, step => step.Tags.Contains(WellKnownPipelineTags.BuildCompute) ||
             step.Tags.Contains(WellKnownPipelineTags.PushContainerImage) || step.Tags.Contains(WellKnownPipelineTags.DeployCompute));
         Assert.DoesNotContain(steps, step => step.Name == "check-container-runtime");
         var bootstrap = Assert.Single(steps, step => step.Name == "bootstrap");
-        Assert.All(modules, step => Assert.Contains(step.Name, bootstrap.DependsOnSteps));
+        Assert.Contains(module.Name, bootstrap.DependsOnSteps);
     }
 
     [Fact]
@@ -67,21 +66,20 @@ public sealed class BootstrapPipelineTests
             step.Resource?.Name is "blog" or "legacy-web" or "root-zone" or "blog-zone" or "container-apps" or "container-apps-acr" ||
             step.Tags.Any(tag => tag is WellKnownPipelineTags.BuildCompute or
                 WellKnownPipelineTags.PushContainerImage or WellKnownPipelineTags.DeployCompute));
-        Assert.DoesNotContain(steps, step => step.Name == "bootstrap" || BootstrapResources.Contains(step.Resource?.Name));
+        Assert.DoesNotContain(steps, step => step.Name == "bootstrap" || step.Resource?.Name == BootstrapResource);
     }
 
     [Theory]
     [InlineData("bootstrap")]
     [InlineData("provision-deployment-bootstrap")]
-    [InlineData("provision-migration-dns-permissions")]
     [InlineData("test-bootstrap-alias")]
     public async Task EveryBootstrapEntryPointRequiresPreflightBeforeNativeAuthenticationAndContext(string target)
     {
         await using var app = await PreparePublishAppAsync();
         app.Services.GetRequiredService<IDistributedApplicationPipeline>()
-            .AddStep("test-bootstrap-alias", _ => Task.CompletedTask, dependsOn: "provision-migration-dns-permissions");
+            .AddStep("test-bootstrap-alias", _ => Task.CompletedTask, dependsOn: "provision-deployment-bootstrap");
         var steps = await CaptureSelectedAsync(app, target);
-        Assert.Contains(steps, step => BootstrapResources.Contains(step.Resource?.Name) && step.Tags.Contains(WellKnownPipelineTags.ProvisionInfrastructure));
+        Assert.Contains(steps, step => step.Resource?.Name == BootstrapResource && step.Tags.Contains(WellKnownPipelineTags.ProvisionInfrastructure));
         Assert.Contains(steps, step => step.Name == "bootstrap-preflight");
         foreach (var name in new[] { "validate-azure-login", "create-provisioning-context" })
         {
@@ -93,13 +91,12 @@ public sealed class BootstrapPipelineTests
     [Theory]
     [InlineData("bootstrap")]
     [InlineData("provision-deployment-bootstrap")]
-    [InlineData("provision-migration-dns-permissions")]
     [InlineData("test-bootstrap-alias")]
     public async Task FailedPreflightStopsBeforeAnyAzureOrGitHubWriteAction(string target)
     {
         await using var app = await PreparePublishAppAsync();
         var pipeline = app.Services.GetRequiredService<IDistributedApplicationPipeline>();
-        pipeline.AddStep("test-bootstrap-alias", _ => Task.CompletedTask, dependsOn: "provision-migration-dns-permissions");
+        pipeline.AddStep("test-bootstrap-alias", _ => Task.CompletedTask, dependsOn: "provision-deployment-bootstrap");
         var reachedExternalBoundary = 0;
         pipeline.AddStep(StopStep, _ =>
         {

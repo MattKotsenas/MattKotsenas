@@ -7,15 +7,15 @@ using Microsoft.Extensions.Options;
 namespace MattKotsenas.AppHost.Tests;
 
 #pragma warning disable ASPIREPIPELINES001
-public sealed class StaticSiteCandidatePipelineTests
+public sealed class StaticSitePipelineTests
 {
     [Theory]
-    [InlineData(StaticSiteCandidateExtensions.Target, true)]
+    [InlineData(StaticSiteExtensions.Target, true)]
     [InlineData("deploy", false)]
     [InlineData("publish", false)]
     [InlineData("bootstrap", false)]
     [InlineData("check-public-https", false)]
-    public async Task CandidatePublicationIsExplicitAndDoesNotSelectInfrastructure(string target, bool publishingCandidate)
+    public async Task PublicationIsExplicitAndDoesNotSelectInfrastructure(string target, bool publishingSite)
     {
         var ct = TestContext.Current.CancellationToken;
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.MattKotsenas_AppHost>(["--operation", "publish"], ct);
@@ -42,19 +42,19 @@ public sealed class StaticSiteCandidatePipelineTests
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => pipeline.ExecuteAsync(selection));
         Assert.IsType<StopException>(error.InnerException);
         Assert.DoesNotContain(selection.SelectedSteps, step =>
-            step.Resource?.Name == StaticSiteCandidateExtensions.ResourceName &&
+            step.Resource?.Name == StaticSiteExtensions.ResourceName &&
             step.Tags.Contains(WellKnownPipelineTags.ProvisionInfrastructure));
 
-        if (publishingCandidate)
+        if (publishingSite)
         {
-            Assert.Contains(selection.SelectedSteps, step => step.Name == StaticSiteCandidateExtensions.Target);
+            Assert.Contains(selection.SelectedSteps, step => step.Name == StaticSiteExtensions.Target);
             Assert.DoesNotContain(selection.SelectedSteps, step => step.Tags.Any(tag => tag is
                 WellKnownPipelineTags.ProvisionInfrastructure or WellKnownPipelineTags.BuildCompute or
                 WellKnownPipelineTags.PushContainerImage or WellKnownPipelineTags.DeployCompute));
         }
         else
         {
-            Assert.DoesNotContain(selection.SelectedSteps, step => step.Name == StaticSiteCandidateExtensions.Target);
+            Assert.DoesNotContain(selection.SelectedSteps, step => step.Name == StaticSiteExtensions.Target);
         }
     }
 

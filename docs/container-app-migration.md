@@ -15,7 +15,9 @@ Removing the app ends immediate App Service rollback and requires separate appro
 resources and GitHub settings. This repository change leaves every live DNS record untouched, including
 the App Service verification TXT records. If those values are approved for removal later, preserve
 unrelated values and TTLs. Incremental Azure deployments do not delete omitted grants.
-The DNS grants and the `blog` RBAC administrator grant are outside this retirement.
+Bootstrap no longer declares the old DNS grants or the `blog` RBAC Administrator grant.
+Removing the four live assignments requires a separate approval and a publication check;
+keep Contributor on `blog` for the deployment identity.
 
 ## Routing handoff
 
